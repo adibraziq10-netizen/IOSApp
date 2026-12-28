@@ -333,9 +333,16 @@ class IOSifyKeyboardService : InputMethodService() {
                 })
             }
         }
-        android.widget.PopupWindow(popupContent, -2, -2, true).apply {
+        val anchor = root ?: return
+        val popup = android.widget.PopupWindow(popupContent, -2, -2, true).apply {
             setBackgroundDrawable(GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() })
-            showAtLocation(root, Gravity.CENTER, 0, -dp(120))
+            showAtLocation(anchor, Gravity.CENTER, 0, -dp(120))
+        }
+        popupContent.children.forEach { child ->
+            child.setOnClickListener {
+                currentInputConnection?.commitText((child as TextView).text, 1)
+                popup.dismiss()
+            }
         }
     }
 
