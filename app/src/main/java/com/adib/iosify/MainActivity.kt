@@ -42,6 +42,8 @@ fun IOSifyApp() {
     var height by remember { mutableFloatStateOf(prefs.getFloat("height", 50f)) }
     var radius by remember { mutableFloatStateOf(prefs.getFloat("radius", 9f)) }
     var vibration by remember { mutableStateOf(prefs.getBoolean("vibration", true)) }
+    var numberRow by remember { mutableStateOf(prefs.getBoolean("number_row", false)) }
+    var replacements by remember { mutableStateOf(prefs.getString("text_replacements", "").orEmpty()) }
 
     val bg = if (theme == 0) Color(0xFF090B10) else Color(0xFFF2F3F7)
     val panel = if (theme == 0) Color(0xFF171B24) else Color.White
@@ -169,6 +171,38 @@ fun IOSifyApp() {
                                 }
                             )
                         }
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Number row", modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = numberRow,
+                                onCheckedChange = {
+                                    numberRow = it
+                                    prefs.edit().putBoolean("number_row", it).apply()
+                                }
+                            )
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        Text("Text replacement", color = muted)
+                        Text(
+                            "Satu aturan per baris. Format: singkatan=kalimat lengkap",
+                            color = muted,
+                            fontSize = 12.sp
+                        )
+                        OutlinedTextField(
+                            value = replacements,
+                            onValueChange = {
+                                replacements = it
+                                prefs.edit().putString("text_replacements", it).apply()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            placeholder = { Text("otw=On the way") }
+                        )
                     }
 
                     "Keyboard" -> {
