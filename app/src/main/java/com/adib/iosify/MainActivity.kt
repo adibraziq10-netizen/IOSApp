@@ -9,6 +9,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -208,15 +209,7 @@ fun IOSifyApp() {
                     "Keyboard" -> {
                         Text("iOSify Keyboard", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(20.dp))
-                        Surface(color = panel, shape = RoundedCornerShape(22.dp)) {
-                            Column(Modifier.padding(18.dp)) {
-                                Text("Preview", color = accents[color])
-                                Text("Q W E R T Y U I O P", fontSize = 18.sp)
-                                Text("A S D F G H J K L", fontSize = 18.sp)
-                                Text("⇧ Z X C V B N M ⌫", fontSize = 18.sp)
-                                Text("🌐     😊      space      ↵")
-                            }
-                        }
+                        IOSKeyboardPreview(dark = theme == 0)
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = {
@@ -257,6 +250,84 @@ fun IOSifyApp() {
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun IOSKeyboardPreview(dark: Boolean) {
+    val board = if (dark) Color(0xFF303238) else Color(0xFFD1D5DB)
+    val key = if (dark) Color(0xFF45484F) else Color.White
+    val utility = if (dark) Color(0xFF555961) else Color(0xFFB8BEC7)
+    val mainText = if (dark) Color.White else Color(0xFF202228)
+    Column(
+        Modifier.fillMaxWidth()
+            .background(board, RoundedCornerShape(16.dp))
+            .padding(horizontal = 5.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(32.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("", "", "").forEach {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(it, color = mainText)
+                }
+            }
+        }
+        PreviewKeyRow(listOf("Q","W","E","R","T","Y","U","I","O","P"), key, mainText)
+        PreviewKeyRow(listOf("A","S","D","F","G","H","J","K","L"), key, mainText, inset = 12.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PreviewKey("⇧", 1.35f, utility, mainText)
+            listOf("Z","X","C","V","B","N","M").forEach { PreviewKey(it, 1f, key, mainText) }
+            PreviewKey("⌫", 1.35f, utility, mainText)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PreviewKey("🌐", 1.15f, utility, mainText, 13)
+            PreviewKey("😊", 1.15f, utility, mainText, 13)
+            PreviewKey("123", 1.2f, utility, mainText, 12)
+            PreviewKey(",", 0.65f, key, mainText)
+            PreviewKey("English (US)", 4.2f, key, mainText, 10)
+            PreviewKey(".", 0.65f, key, mainText)
+            PreviewKey("↵", 1.2f, utility, mainText, 13)
+        }
+    }
+}
+
+@Composable
+private fun PreviewKeyRow(
+    labels: List<String>,
+    color: Color,
+    textColor: Color,
+    inset: androidx.compose.ui.unit.Dp = 0.dp
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = inset),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        labels.forEach { PreviewKey(it, 1f, color, textColor) }
+    }
+}
+
+@Composable
+private fun RowScope.PreviewKey(
+    label: String,
+    weight: Float,
+    color: Color,
+    textColor: Color,
+    size: Int = 16
+) {
+    Surface(
+        modifier = Modifier.weight(weight).height(38.dp),
+        color = color,
+        shape = RoundedCornerShape(5.dp),
+        shadowElevation = 1.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, color = textColor, fontSize = size.sp, maxLines = 1)
         }
     }
 }
