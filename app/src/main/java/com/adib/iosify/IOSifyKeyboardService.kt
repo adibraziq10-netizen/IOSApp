@@ -494,7 +494,6 @@ class IOSifyKeyboardService : InputMethodService() {
     }
 
     private fun renderSuggestionBar(container: LinearLayout) {
-        val dark = theme == 0
         suggestionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -517,7 +516,7 @@ class IOSifyKeyboardService : InputMethodService() {
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
         val currentWord = before.takeLastWhile { it.isLetter() }
         val suggestions = if (currentWord.isBlank()) {
-            listOf("😊", "GIF", "⚙")
+            emptyList()
         } else {
             RustEngine.suggestWords(currentWord).ifEmpty {
                 commonWords.filter {
@@ -541,12 +540,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     if (word.isNotEmpty()) {
                         currentInputConnection?.deleteSurroundingText(word.length, 0)
                     }
-                    if (suggestion != "⚙" && suggestion != "GIF" && suggestion != "😊") {
-                        currentInputConnection?.commitText(suggestion, 1)
-                    } else if (suggestion == "😊") {
-                        mode = Mode.EMOJI
-                        renderKeyboard()
-                    }
+                    currentInputConnection?.commitText(suggestion, 1)
                     updateSuggestionBar()
                 }
             }
