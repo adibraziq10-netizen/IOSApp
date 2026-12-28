@@ -451,6 +451,59 @@ class IOSifyKeyboardService : InputMethodService() {
         })
     }
 
+    private fun renderEmojiSearchHeader(container: LinearLayout) {
+        val dark = theme == 0
+        val textColor = if (dark) Color.WHITE else Color.rgb(28, 30, 35)
+        val mutedColor = if (dark) Color.rgb(160, 164, 172) else Color.rgb(105, 110, 120)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = if (emojiQuery.isBlank()) "⌕  Cari Emoji" else emojiQuery
+            textSize = 15f
+            setTextColor(if (emojiQuery.isBlank()) mutedColor else textColor)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), 0, dp(8), 0)
+            background = GradientDrawable().apply {
+                setColor(if (dark) Color.rgb(42, 44, 50) else Color.rgb(238, 240, 244))
+                cornerRadius = dp(11).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                setMargins(dp(4), dp(2), dp(5), dp(7))
+            }
+        })
+        header.addView(TextView(this).apply {
+            text = "×"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(42))
+            setOnClickListener {
+                emojiQuery = ""
+                renderKeyboard()
+            }
+        })
+        header.addView(TextView(this).apply {
+            text = "Selesai"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(0, 122, 255))
+                cornerRadius = dp(10).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(68), dp(38)).apply {
+                setMargins(dp(3), dp(2), dp(4), dp(7))
+            }
+            setOnClickListener {
+                mode = Mode.EMOJI
+                renderKeyboard()
+            }
+        })
+        container.addView(header)
+    }
+
     private fun renderEmojiResults(results: LinearLayout) {
         results.removeAllViews()
         val all = when (emojiCategory) {
