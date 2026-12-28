@@ -101,7 +101,7 @@ class IOSifyKeyboardService : InputMethodService() {
 
         theme = p.getInt("theme", 0)
         accent = p.getInt("color", 0).coerceIn(0, 4)
-        keyHeight = p.getFloat("height", 50f)
+        keyHeight = p.getFloat("height", 44f)
             .toInt().coerceIn(42, 65)
         keyRadius = p.getFloat("radius", 9f)
             .toInt().coerceIn(3, 20)
@@ -126,7 +126,7 @@ class IOSifyKeyboardService : InputMethodService() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setPadding(dp(3), dp(4), dp(3), dp(5))
             setBackgroundColor(
                 if (theme == 0) Color.rgb(22, 25, 33)
                 else Color.rgb(225, 228, 235)
@@ -142,106 +142,114 @@ class IOSifyKeyboardService : InputMethodService() {
         suggestionBar = null
         container.removeAllViews()
 
+        val keyboardBackground = if (theme == 0) Color.rgb(30, 32, 37) else Color.rgb(209, 213, 219)
+        container.setBackgroundColor(keyboardBackground)
+
         if (mode == Mode.CLIPBOARD) {
             renderClipboard(container)
             return
         }
+        if (mode == Mode.EMOJI) {
+            renderEmojiPicker(container)
+            return
+        }
+
+        if (mode == Mode.LETTERS) renderSuggestionBar(container)
 
         val rows = when (mode) {
             Mode.LETTERS -> letterRows
             Mode.NUMBERS -> numberRows
             Mode.SYMBOLS -> symbolRows
-            Mode.EMOJI -> emptyList()
-            Mode.CLIPBOARD -> emptyList()
+            else -> emptyList()
         }
-
-        if (mode == Mode.EMOJI) {
-            renderEmojiPicker(container)
-            return
-        }
-        if (mode == Mode.LETTERS) renderSuggestionBar(container)
         val showNumberRow = mode == Mode.LETTERS &&
-            getSharedPreferences("iosify_settings", Context.MODE_PRIVATE).getBoolean("number_row", false)
-        val displayRows = if (showNumberRow) listOf(listOf("1","2","3","4","5","6","7","8","9","0")) + rows else rows
-        displayRows.forEach { row ->
+            getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
+                .getBoolean("number_row", false)
+        val displayRows = if (showNumberRow) {
+            listOf(listOf("1","2","3","4","5","6","7","8","9","0")) + rows
+        } else rows
+
+        displayRows.forEachIndexed { rowIndex, row ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                val sideInset = when {
+                    row.size == 9 -> dp(13)
+                    rowIndex == 1 && mode == Mode.LETTERS -> dp(10)
+                    else -> 0
+                }
+                setPadding(sideInset, 0, sideInset, 0)
             }
 
             row.forEach { label ->
-                val special = label in listOf(
-                    "⇧", "⌫", "123", "#+=", "ABC", "↵", "📋"
-                )
+                val isLetter = mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()
+                val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵")
+                val isBottomUtility = label in listOf("🌐", "😊", "📋", ",", ".")
+                val keyText = when {
+                    label == "space" -> if (mode == Mode.LETTERS) "English (US)" else " "
+                    isLetter -> if (shifted || capsLock) label.uppercase() else label.lowercase()
+                    label == "⇧" && capsLock -> "⬆"
+                    else -> label
+                }
 
                 val key = TextView(this).apply {
-                    text = when {
-                        label == "space" -> " "
-                        mode == Mode.LETTERS &&
-                            label.length == 1 &&
-                            label[0].isLetter() ->
-                            if (shifted || capsLock) label
-                            else label.lowercase()
-
-                        label == "⇧" && capsLock -> "⬆"
-                        else -> label
-                    }
-
+                    text = keyText
                     textSize = when {
-                        mode == Mode.EMOJI -> 23f
-                        label == "space" -> 13f
-                        label.length > 2 -> 13f
+                        label == "space" -> 11f
+                        label in listOf("123", "ABC", "#+=") -> 14f
+                        isBottomUtility -> 17f
                         else -> 18f
                     }
-
                     setTextColor(
-                        if (theme == 0) Color.WHITE
-                        else Color.rgb(25, 28, 35)
+                        when {
+                            label == "space" -> if (theme == 0) Color.rgb(205, 208, 214) else Color.rgb(75, 79, 86)
+                            isUtility -> if (theme == 0) Color.WHITE else Color.rgb(30, 34, 40)
+                            else -> if (theme == 0) Color.WHITE else Color.rgb(27, 29, 33)
+                        }
                     )
-
                     gravity = Gravity.CENTER
                     includeFontPadding = false
                     isSingleLine = true
-
                     typeface = Typeface.create(
-                        "sans-serif-medium",
+                        if (isLetter || label == "space") "sans-serif" else "sans-serif-medium",
                         Typeface.NORMAL
                     )
 
-                    background = GradientDrawable().apply {
-                        setColor(
-                            if (special) accents[accent]
-                            else if (theme == 0)
-                                Color.rgb(48, 54, 66)
-                            else Color.WHITE
-                        )
-                        cornerRadius = dp(keyRadius).toFloat()
+                    val keyColor = when {
+                        label == "space" -> if (theme == 0) Color.rgb(48, 51, 57) else Color.rgb(190, 195, 203)
+                        isUtility -> if (theme == 0) Color.rgb(76, 80, 88) else Color.rgb(174, 180, 190)
+                        theme == 0 -> Color.rgb(67, 70, 77)
+                        else -> Color.WHITE
                     }
+                    val shape = GradientDrawable().apply {
+                        setColor(keyColor)
+                        cornerRadius = dp(if (isLetter) 5 else 6).toFloat()
+                    }
+                    val rippleColor = if (theme == 0) Color.argb(55, 255, 255, 255) else Color.argb(45, 0, 0, 0)
+                    background = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(rippleColor),
+                        shape,
+                        null
+                    )
+                    elevation = dp(if (theme == 0) 0 else 1).toFloat()
 
                     val weight = when (label) {
-                        "space" -> 4f
-                        "🌐", "😊", "📋", "123",
-                        "ABC", "⇧", "⌫", "#+=" -> 1.25f
+                        "space" -> 4.4f
+                        "🌐", "😊", "📋", "123", "ABC", "⇧", "⌫", "#+=" -> 1.35f
+                        "," , "." -> 0.65f
                         else -> 1f
                     }
-
-                    layoutParams = LinearLayout.LayoutParams(
-                        0,
-                        dp(keyHeight),
-                        weight
-                    ).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(keyHeight.coerceIn(42, 52)), weight).apply {
                         setMargins(dp(2), dp(3), dp(2), dp(3))
                     }
-
                     setOnClickListener { handleKey(label) }
-                    if (mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()) {
+                    if (isLetter) {
                         setOnLongClickListener {
                             showAlternateCharacters(label)
                             true
                         }
                     }
                 }
-
                 line.addView(key)
             }
 
