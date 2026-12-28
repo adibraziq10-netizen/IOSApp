@@ -518,6 +518,34 @@ class IOSifyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun isPasswordField(info: EditorInfo? = currentInputEditorInfo): Boolean {
+        val inputType = info?.inputType ?: return false
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        return when (inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD -> true
+            else -> false
+        }
+    }
+
+    private fun shouldAutoCapitalize(info: EditorInfo? = currentInputEditorInfo): Boolean {
+        if (isPasswordField(info)) return false
+        val inputType = info?.inputType ?: return false
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        val flags = inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            (inputType and InputType.TYPE_TEXT_FLAG_CAP_WORDS) or
+            (inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
+        if (flags == 0) return false
+        if (flags and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) return true
+        val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+        if (flags and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0) {
+            return before.isEmpty() || before.last().isWhitespace()
+        }
+        val lastMeaningful = before.trimEnd().lastOrNull()
+        return lastMeaningful == null || lastMeaningful in listOf('.', '?', '!', '\n')
+    }
+
     private fun renderSuggestionBar(container: LinearLayout) {
         suggestionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -538,6 +566,7 @@ class IOSifyKeyboardService : InputMethodService() {
         bar.removeAllViews()
         val dark = theme == 0
         val textColor = if (dark) Color.WHITE else Color.rgb(35, 37, 42)
+        if (isPasswordField()) return
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
         val currentWord = before.takeLastWhile { it.isLetter() }
         val suggestions = if (currentWord.isBlank()) {
@@ -733,7 +762,14 @@ class IOSifyKeyboardService : InputMethodService() {
         when (key) {
             "⌫" -> {
                 ic.deleteSurroundingTextInCodePoints(1, 0)
-                if (mode == Mode.LETTERS) updateSuggestionBar()
+                if (mode == Mode.LETTERS) {
+                    updateSuggestionBar()
+                    val autoShift = shouldAutoCapitalize()
+                    if (autoShift != shifted) {
+                        shifted = autoShift
+                        renderKeyboard()
+                    }
+                }
             }
 
             "↵" -> {
@@ -758,7 +794,7 @@ class IOSifyKeyboardService : InputMethodService() {
                 val customReplacement = textReplacements[word.lowercase()]
                 val fallback = customReplacement ?: correctionMap[word.lowercase()] ?: word
                 val corrected = when {
-                    word.isEmpty() -> word
+                    isPasswordField() || word.isEmpty() -> word
                     customReplacement != null -> customReplacement
                     else -> RustEngine.correctWord(word, fallback)
                 }
@@ -768,7 +804,8 @@ class IOSifyKeyboardService : InputMethodService() {
                 } else {
                     ic.commitText(" ", 1)
                 }
-                updateSuggestionBar()
+                shifted = shouldAutoCapitalize()
+                renderKeyboard()
             }
 
             "🌐" -> {
@@ -837,11 +874,11 @@ class IOSifyKeyboardService : InputMethodService() {
                 }
 
                 ic.commitText(output, 1)
-                if (mode == Mode.LETTERS) updateSuggestionBar()
-
-                if (mode == Mode.LETTERS && shifted) {
-                    shifted = false
-                    renderKeyboard()
+                if (mode == Mode.LETTERS) {
+                    val wasShifted = shifted
+                    shifted = shouldAutoCapitalize()
+                    updateSuggestionBar()
+                    if (wasShifted != shifted) renderKeyboard()
                 }
             }
         }
@@ -860,7 +897,7 @@ class IOSifyKeyboardService : InputMethodService() {
         super.onStartInput(attribute, restarting)
 
         loadSettings()
-        shifted = false
+        shifted = shouldAutoCapitalize(attribute)
         capsLock = false
         mode = Mode.LETTERS
 
