@@ -2,6 +2,8 @@
 package com.adib.iosify
 
 import android.inputmethodservice.InputMethodService
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,7 +18,9 @@ import android.widget.TextView
 
 class IOSifyKeyboardService : InputMethodService() {
 
-    private enum class Mode { LETTERS, NUMBERS, SYMBOLS, EMOJI }
+    private enum class Mode {
+        LETTERS, NUMBERS, SYMBOLS, EMOJI, CLIPBOARD
+    }
 
     private var mode = Mode.LETTERS
     private var shifted = false
@@ -41,28 +45,28 @@ class IOSifyKeyboardService : InputMethodService() {
         listOf("Q","W","E","R","T","Y","U","I","O","P"),
         listOf("A","S","D","F","G","H","J","K","L"),
         listOf("⇧","Z","X","C","V","B","N","M","⌫"),
-        listOf("🌐","😊","123",",","space",".","↵")
+        listOf("🌐","😊","📋","123",",","space",".","↵")
     )
 
     private val numberRows = listOf(
         listOf("1","2","3","4","5","6","7","8","9","0"),
         listOf("@","#","$","%","&","-","+","(",")"),
         listOf("#+=","*","\"","'",":",";","!","?","⌫"),
-        listOf("ABC","🌐","😊",",","space",".","↵")
+        listOf("ABC","🌐","😊","📋",",","space",".","↵")
     )
 
     private val symbolRows = listOf(
         listOf("~","`","|","•","√","π","÷","×","¶","∆"),
         listOf("£","¢","€","¥","^","°","=","{","}"),
         listOf("123","\\","©","®","™","✓","[","]","⌫"),
-        listOf("ABC","🌐","😊",",","space",".","↵")
+        listOf("ABC","🌐","😊","📋",",","space",".","↵")
     )
 
     private val emojiRows = listOf(
         listOf("😀","😁","😂","🤣","😊","😍","🥰","😘"),
         listOf("🥹","😭","😎","🤔","🙄","😴","🤯","🥳"),
         listOf("👍","👎","👏","🙏","❤️","🔥","✨","💀"),
-        listOf("ABC","🌐","⌫","space","↵")
+        listOf("ABC","🌐","📋","⌫","space","↵")
     )
 
     private fun loadSettings() {
@@ -95,11 +99,17 @@ class IOSifyKeyboardService : InputMethodService() {
         val container = root ?: return
         container.removeAllViews()
 
+        if (mode == Mode.CLIPBOARD) {
+            renderClipboard(container)
+            return
+        }
+
         val rows = when (mode) {
             Mode.LETTERS -> letterRows
             Mode.NUMBERS -> numberRows
             Mode.SYMBOLS -> symbolRows
             Mode.EMOJI -> emojiRows
+            Mode.CLIPBOARD -> emptyList()
         }
 
         rows.forEach { row ->
@@ -110,7 +120,7 @@ class IOSifyKeyboardService : InputMethodService() {
 
             row.forEach { label ->
                 val special = label in listOf(
-                    "⇧","⌫","123","#+=","ABC","↵"
+                    "⇧","⌫","123","#+=","ABC","↵","📋"
                 )
 
                 val key = TextView(this).apply {
@@ -155,7 +165,8 @@ class IOSifyKeyboardService : InputMethodService() {
 
                     val weight = when (label) {
                         "space" -> 4f
-                        "🌐","😊","123","ABC","⇧","⌫","#+=" -> 1.25f
+                        "🌐","😊","📋","123","ABC",
+                        "⇧","⌫","#+=" -> 1.25f
                         else -> 1f
                     }
 
@@ -165,7 +176,9 @@ class IOSifyKeyboardService : InputMethodService() {
                         setMargins(dp(2), dp(3), dp(2), dp(3))
                     }
 
-                    setOnClickListener { handleKey(label) }
+                    setOnClickListener {
+                        handleKey(label)
+                    }
                 }
 
                 line.addView(key)
@@ -181,8 +194,169 @@ class IOSifyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun renderClipboard(container: LinearLayout) {
+        val textColor = if (theme == 0) Color.WHITE else Color.BLACK
+        val muted = if (theme == 0) {
+            Color.LTGRAY
+        } else {
+            Color.DKGRAY
+        }
+
+        val title = TextView(this).apply {
+            text = "Clipboard"
+            textSize = 20f
+            setTextColor(textColor)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+
+        container.addView(title)
+
+        val clipboard = getSystemService(CLIPBOARD_SERVICE)
+            as ClipboardManager
+
+        val clipText = try {
+            if (clipboard.hasPrimaryClip()) {
+                clipboard.primaryClip
+                    ?.getItemAt(0)
+                    ?.coerceToText(this)
+                    ?.toString()
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+
+        val preview = TextView(this).apply {
+            text = clipText ?: "Belum ada teks yang disalin."
+            textSize = 15f
+            setTextColor(if (clipText == null) muted else textColor)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 4
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                setColor(
+                    if (theme == 0) Color.rgb(48,54,66)
+                    else Color.WHITE
+                )
+                cornerRadius = dp(keyRadius).toFloat()
+            }
+        }
+
+        container.addView(
+            preview,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            ).apply {
+                setMargins(dp(5), dp(5), dp(5), dp(5))
+            }
+        )
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        val paste = TextView(this).apply {
+            text = "Tempel"
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = GradientDrawable().apply {
+                setColor(accents[accent])
+                cornerRadius = dp(keyRadius).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                0, dp(keyHeight), 2f
+            ).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+            setOnClickListener {
+                if (!clipText.isNullOrEmpty()) {
+                    currentInputConnection?.commitText(clipText, 1)
+                }
+            }
+        }
+
+        val back = TextView(this).apply {
+            text = "ABC"
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = GradientDrawable().apply {
+                setColor(
+                    if (theme == 0) Color.rgb(65,72,87)
+                    else Color.WHITE
+                )
+                cornerRadius = dp(keyRadius).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                0, dp(keyHeight), 1f
+            ).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+            setOnClickListener {
+                mode = Mode.LETTERS
+                renderKeyboard()
+            }
+        }
+
+        actions.addView(paste)
+        actions.addView(back)
+        container.addView(actions)
+
+        val cursorRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        listOf("←", "→").forEach { direction ->
+            val cursor = TextView(this).apply {
+                text = direction
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                background = GradientDrawable().apply {
+                    setColor(
+                        if (theme == 0) Color.rgb(48,54,66)
+                        else Color.WHITE
+                    )
+                    cornerRadius = dp(keyRadius).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    0, dp(40), 1f
+                ).apply {
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                }
+                setOnClickListener {
+                    val amount = if (direction == "←") -1 else 1
+                    currentInputConnection?.sendKeyEvent(
+                        android.view.KeyEvent(
+                            android.view.KeyEvent.ACTION_DOWN,
+                            if (amount < 0)
+                                android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                            else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                        )
+                    )
+                    currentInputConnection?.sendKeyEvent(
+                        android.view.KeyEvent(
+                            android.view.KeyEvent.ACTION_UP,
+                            if (amount < 0)
+                                android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                            else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                        )
+                    )
+                }
+            }
+            cursorRow.addView(cursor)
+        }
+
+        container.addView(cursorRow)
+    }
+
     private fun tapFeedback() {
         if (!vibration) return
+
         try {
             val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
             if (Build.VERSION.SDK_INT >= 26) {
@@ -233,7 +407,14 @@ class IOSifyKeyboardService : InputMethodService() {
             }
 
             "😊" -> {
-                mode = if (mode == Mode.EMOJI) Mode.LETTERS else Mode.EMOJI
+                mode = if (mode == Mode.EMOJI) {
+                    Mode.LETTERS
+                } else Mode.EMOJI
+                renderKeyboard()
+            }
+
+            "📋" -> {
+                mode = Mode.CLIPBOARD
                 renderKeyboard()
             }
 
