@@ -351,8 +351,10 @@ class IOSifyKeyboardService : InputMethodService() {
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
         val currentWord = before.takeLastWhile { it.isLetter() }
         val suggestions = if (currentWord.isBlank()) listOf("😊", "✨", "❤️") else {
-            commonWords.filter { it.startsWith(currentWord.lowercase()) && it != currentWord.lowercase() }
-                .take(3).ifEmpty { listOf(currentWord) }
+            RustEngine.suggestWords(currentWord).ifEmpty {
+                commonWords.filter { it.startsWith(currentWord.lowercase()) && it != currentWord.lowercase() }
+                    .take(3)
+            }.ifEmpty { listOf(currentWord) }
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -546,8 +548,9 @@ class IOSifyKeyboardService : InputMethodService() {
             "space" -> {
                 val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
                 val word = before.takeLastWhile { it.isLetter() || it.code == 39 }
-                val corrected = correctionMap[word.lowercase()]
-                if (corrected != null && word.isNotEmpty()) {
+                val fallback = correctionMap[word.lowercase()] ?: word
+                val corrected = if (word.isNotEmpty()) RustEngine.correctWord(word, fallback) else word
+                if (word.isNotEmpty() && corrected != word) {
                     ic.deleteSurroundingText(word.length, 0)
                     ic.commitText(corrected + " ", 1)
                 } else {
