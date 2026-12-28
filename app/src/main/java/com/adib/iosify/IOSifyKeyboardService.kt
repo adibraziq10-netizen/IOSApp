@@ -439,7 +439,11 @@ class IOSifyKeyboardService : InputMethodService() {
             setPadding(dp(10), 0, dp(10), 0)
             setOnClickListener {
                 clipboardHistory.clear()
-                prefs.edit().remove("clipboard_history").apply()
+                pinnedClipboard.clear()
+                prefs.edit()
+                    .remove("clipboard_history")
+                    .remove("pinned_clipboard")
+                    .apply()
                 renderKeyboard()
             }
         })
