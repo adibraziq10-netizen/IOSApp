@@ -826,9 +826,56 @@ class IOSifyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun handleEmojiSearchKey(key: String) {
+        when (key) {
+            "⌫" -> if (emojiQuery.isNotEmpty()) emojiQuery = emojiQuery.dropLast(1)
+            "space" -> emojiQuery += " "
+            "↵", "😊" -> {
+                mode = Mode.EMOJI
+                emojiSearchNumbers = false
+                emojiSearchSymbols = false
+                renderKeyboard()
+                return
+            }
+            "🌐" -> {
+                showKeyboardPicker()
+                return
+            }
+            "123" -> {
+                emojiSearchNumbers = true
+                emojiSearchSymbols = false
+            }
+            "#+=" -> {
+                emojiSearchNumbers = true
+                emojiSearchSymbols = true
+            }
+            "ABC" -> {
+                emojiSearchNumbers = false
+                emojiSearchSymbols = false
+            }
+            "⇧" -> {
+                if (shifted) {
+                    capsLock = !capsLock
+                    shifted = false
+                } else {
+                    shifted = true
+                }
+            }
+            else -> if (key.length == 1) {
+                emojiQuery += if (shifted || capsLock) key.uppercase() else key.lowercase()
+                if (shifted && !capsLock) shifted = false
+            }
+        }
+        renderKeyboard()
+    }
+
     private fun handleKey(key: String) {
-        val ic = currentInputConnection ?: return
         tapFeedback()
+        if (mode == Mode.EMOJI_SEARCH) {
+            handleEmojiSearchKey(key)
+            return
+        }
+        val ic = currentInputConnection ?: return
 
         when (key) {
             "⌫" -> {
