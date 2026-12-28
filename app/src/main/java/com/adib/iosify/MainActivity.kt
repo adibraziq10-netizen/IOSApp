@@ -211,7 +211,7 @@ fun IOSifyApp() {
                     "Keyboard" -> {
                         Text("iOSify Keyboard", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(20.dp))
-                        IOSKeyboardPreview(dark = theme == 0, radius = radius, accent = accents[color])
+                        IOSKeyboardPreview(dark = theme == 0, radius = radius)
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = {
@@ -258,7 +258,7 @@ fun IOSifyApp() {
 
 
 @Composable
-private fun IOSKeyboardPreview(dark: Boolean, radius: Float, accent: Color) {
+private fun IOSKeyboardPreview(dark: Boolean, radius: Float) {
     val board = if (dark) Color(0xFF2C2C2E) else Color(0xFFD1D1D6)
     val key = if (dark) Color(0xFF636366) else Color.White
     val utility = if (dark) Color(0xFF48484A) else Color(0xFFACB0B8)
