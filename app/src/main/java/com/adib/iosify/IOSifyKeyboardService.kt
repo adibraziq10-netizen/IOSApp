@@ -5,7 +5,6 @@ import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.view.View
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
@@ -20,6 +19,7 @@ class IOSifyKeyboardService : InputMethodService() {
 
     private var mode = KeyboardMode.LETTERS
     private var shifted = false
+    private var capsLock = false
     private var keyboardRoot: LinearLayout? = null
 
     private val letterRows = listOf(
@@ -82,12 +82,19 @@ class IOSifyKeyboardService : InputMethodService() {
             row.forEach { label ->
                 val displayText = when (label) {
                     "space" -> " "
-                    "⇧" -> if (shifted) "⬆" else "⇧"
+                    "⇧" -> if (capsLock) "⬆" else "⇧"
                     else -> label
                 }
 
                 val key = TextView(this).apply {
-                    text = displayText
+                    text = if (
+                        mode == KeyboardMode.LETTERS &&
+                        label.length == 1 &&
+                        label[0].isLetter()
+                    ) {
+                        if (shifted || capsLock) label else label.lowercase()
+                    } else displayText
+
                     textSize = when {
                         label == "space" -> 13f
                         label.length > 2 -> 13f
@@ -99,7 +106,6 @@ class IOSifyKeyboardService : InputMethodService() {
                     gravity = Gravity.CENTER
                     includeFontPadding = false
                     isSingleLine = true
-
                     typeface = Typeface.create(
                         "sans-serif-medium",
                         Typeface.NORMAL
@@ -108,7 +114,8 @@ class IOSifyKeyboardService : InputMethodService() {
                     background = GradientDrawable().apply {
                         setColor(
                             if (label in listOf(
-                                "⇧", "⌫", "123", "#+=", "ABC", "↵"
+                                "⇧", "⌫", "123", "#+=",
+                                "ABC", "↵"
                             )) Color.rgb(65, 72, 87)
                             else Color.rgb(48, 54, 66)
                         )
@@ -123,9 +130,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     }
 
                     val params = LinearLayout.LayoutParams(
-                        0,
-                        dp(50),
-                        weight
+                        0, dp(50), weight
                     )
 
                     params.setMargins(
@@ -187,11 +192,7 @@ class IOSifyKeyboardService : InputMethodService() {
             "space" -> ic.commitText(" ", 1)
 
             "🌐" -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    switchToNextInputMethod(false)
-                } else {
-                    showInputMethodPicker()
-                }
+                switchToNextInputMethod(false)
             }
 
             "😊" -> {
@@ -204,7 +205,12 @@ class IOSifyKeyboardService : InputMethodService() {
             }
 
             "⇧" -> {
-                shifted = !shifted
+                if (shifted) {
+                    capsLock = !capsLock
+                    shifted = false
+                } else {
+                    shifted = true
+                }
                 renderKeyboard()
             }
 
@@ -231,7 +237,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     key.length == 1 &&
                     key[0].isLetter()
                 ) {
-                    if (shifted) key.uppercase()
+                    if (shifted || capsLock) key.uppercase()
                     else key.lowercase()
                 } else {
                     key
@@ -259,6 +265,7 @@ class IOSifyKeyboardService : InputMethodService() {
     ) {
         super.onStartInput(attribute, restarting)
         shifted = false
+        capsLock = false
         mode = KeyboardMode.LETTERS
         renderKeyboard()
     }
