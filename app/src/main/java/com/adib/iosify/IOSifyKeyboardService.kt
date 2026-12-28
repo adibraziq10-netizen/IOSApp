@@ -533,9 +533,11 @@ class IOSifyKeyboardService : InputMethodService() {
         if (isPasswordField(info)) return false
         val inputType = info?.inputType ?: return false
         if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
-        val flags = inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
-            (inputType and InputType.TYPE_TEXT_FLAG_CAP_WORDS) or
-            (inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
+        val flags = inputType and (
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+                InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            )
         if (flags == 0) return false
         if (flags and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) return true
         val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
