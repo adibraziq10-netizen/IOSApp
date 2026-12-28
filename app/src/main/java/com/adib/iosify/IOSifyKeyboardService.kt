@@ -460,6 +460,7 @@ class IOSifyKeyboardService : InputMethodService() {
                         getSharedPreferences("iosify_settings", Context.MODE_PRIVATE).edit()
                             .putString("recent_emoji", recentEmoji.joinToString("\u001F"))
                             .apply()
+                        if (emojiCategory == "Terbaru") renderEmojiResults(results)
                     }
                 })
             }
