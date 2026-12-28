@@ -343,21 +343,24 @@ class IOSifyKeyboardService : InputMethodService() {
         val mutedColor = if (dark) Color.rgb(160, 164, 172) else Color.rgb(105, 110, 120)
         val textColor = if (dark) Color.WHITE else Color.rgb(28, 30, 35)
 
-        val search = EditText(this).apply {
-            hint = "⌕  Cari Emoji"
-            setSingleLine(true)
+        val search = TextView(this).apply {
+            text = if (emojiQuery.isBlank()) "⌕  Cari Emoji" else "⌕  " + emojiQuery
             textSize = 14f
-            setTextColor(textColor)
-            setHintTextColor(mutedColor)
-            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(if (emojiQuery.isBlank()) mutedColor else textColor)
+            gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
                 setColor(panelColor)
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(14), 0, dp(14), 0)
-            setCompoundDrawablePadding(dp(8))
-            setText(emojiQuery)
-            setSelection(text.length)
+            setOnClickListener {
+                mode = Mode.EMOJI_SEARCH
+                emojiSearchNumbers = false
+                emojiSearchSymbols = false
+                shifted = false
+                capsLock = false
+                renderKeyboard()
+            }
         }
         val searchHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -422,15 +425,6 @@ class IOSifyKeyboardService : InputMethodService() {
                 })
             }
         }
-
-        search.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                emojiQuery = s?.toString().orEmpty()
-                renderEmojiResults(results)
-            }
-            override fun afterTextChanged(s: android.text.Editable?) {}
-        })
 
         renderCategories()
         container.addView(categoryScroll, LinearLayout.LayoutParams(-1, dp(40)))
