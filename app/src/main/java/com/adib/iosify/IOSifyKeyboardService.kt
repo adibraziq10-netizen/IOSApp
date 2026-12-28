@@ -53,6 +53,7 @@ class IOSifyKeyboardService : InputMethodService() {
     private val pinnedClipboard = mutableSetOf<String>()
     private var clipboardLoaded = false
     private val recentEmoji = mutableListOf<String>()
+    private var recentEmojiLoaded = false
     private var emojiQuery = ""
     private var emojiCategory = "Semua"
     private val emojiGroups = linkedMapOf(
@@ -263,20 +264,119 @@ class IOSifyKeyboardService : InputMethodService() {
         }
     }
 
+    private val emojiAliases = mapOf(
+        "😀" to "senyum bahagia happy", "😁" to "senyum lebar grin",
+        "😂" to "tertawa ngakak lucu laugh", "🤣" to "ketawa ngakak rofl",
+        "😊" to "senyum malu bahagia", "😍" to "cinta love mata hati",
+        "🥰" to "sayang cinta love", "😘" to "cium kiss",
+        "🥹" to "terharu menangis", "😭" to "sedih menangis cry",
+        "😎" to "keren cool", "🤔" to "berpikir mikir",
+        "🙄" to "kesal rolling eyes", "😴" to "tidur mengantuk",
+        "🤯" to "terkejut mind blown", "🥳" to "pesta ulang tahun",
+        "👍" to "jempol setuju bagus like", "👎" to "tidak setuju dislike",
+        "👏" to "tepuk tangan", "🙏" to "terima kasih doa please",
+        "🤝" to "setuju salaman kerja sama", "💪" to "kuat otot",
+        "👋" to "dadah halo hai", "👌" to "oke okay",
+        "✌️" to "peace damai", "🤞" to "semoga beruntung",
+        "🫶" to "hati sayang cinta", "🙌" to "angkat tangan hore",
+        "❤️" to "hati merah cinta love", "🧡" to "hati orange",
+        "💛" to "hati kuning", "💚" to "hati hijau",
+        "💙" to "hati biru", "💜" to "hati ungu",
+        "🖤" to "hati hitam", "🤍" to "hati putih",
+        "🤎" to "hati cokelat", "💔" to "patah hati",
+        "💕" to "dua hati", "💞" to "hati berputar",
+        "🔥" to "api keren hot", "✨" to "kilau bintang sparkle",
+        "⭐" to "bintang", "🌙" to "bulan malam",
+        "☀️" to "matahari", "🌈" to "pelangi",
+        "🌸" to "bunga sakura", "🌻" to "bunga matahari",
+        "🍀" to "semanggi keberuntungan", "🌊" to "ombak laut",
+        "❄️" to "salju dingin", "🍎" to "apel buah",
+        "🍓" to "stroberi buah", "🍕" to "pizza makanan",
+        "🍔" to "burger hamburger", "🍟" to "kentang goreng",
+        "🍜" to "mie ramen", "🍰" to "kue cake",
+        "☕" to "kopi", "🧋" to "boba minuman",
+        "🍩" to "donat", "💀" to "tengkorak skull",
+        "💯" to "seratus sempurna", "🎉" to "pesta perayaan",
+        "🎵" to "musik lagu nada", "✅" to "centang benar",
+        "❌" to "salah silang", "💡" to "ide lampu",
+        "📌" to "pin semat", "⚡" to "petir cepat",
+        "🎯" to "target sasaran"
+    )
+
     private fun renderEmojiPicker(container: LinearLayout) {
-        val textColor = if (theme == 0) Color.WHITE else Color.DKGRAY
+        if (!recentEmojiLoaded) {
+            recentEmoji.addAll(
+                getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
+                    .getString("recent_emoji", "").orEmpty()
+                    .split("\\u001F").filter { it.isNotBlank() }.take(24)
+            )
+            recentEmojiLoaded = true
+        }
+
+        val dark = theme == 0
+        val panelColor = if (dark) Color.rgb(42, 44, 50) else Color.rgb(238, 240, 244)
+        val mutedColor = if (dark) Color.rgb(160, 164, 172) else Color.rgb(105, 110, 120)
+        val textColor = if (dark) Color.WHITE else Color.rgb(28, 30, 35)
+
         val search = EditText(this).apply {
             hint = "Cari emoji"
             setSingleLine(true)
             textSize = 14f
             setTextColor(textColor)
-            setHintTextColor(if (theme == 0) Color.LTGRAY else Color.GRAY)
+            setHintTextColor(mutedColor)
             inputType = InputType.TYPE_CLASS_TEXT
+            background = GradientDrawable().apply {
+                setColor(panelColor)
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(14), 0, dp(14), 0)
+            setCompoundDrawablePadding(dp(8))
             setText(emojiQuery)
             setSelection(text.length)
-            setPadding(dp(12), 0, dp(12), 0)
         }
-        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val searchParams = LinearLayout.LayoutParams(-1, dp(42)).apply {
+            setMargins(dp(5), dp(2), dp(5), dp(8))
+        }
+        container.addView(search, searchParams)
+
+        val categories = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val categoryScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(categories)
+        }
+        val results = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        fun renderCategories() {
+            categories.removeAllViews()
+            (listOf("Semua", "Terbaru") + emojiGroups.keys).forEach { category ->
+                val selected = emojiCategory == category
+                categories.addView(TextView(this).apply {
+                    text = category
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (selected) Color.WHITE else mutedColor)
+                    background = GradientDrawable().apply {
+                        setColor(if (selected) Color.rgb(0, 122, 255) else panelColor)
+                        cornerRadius = dp(14).toFloat()
+                    }
+                    setPadding(dp(13), dp(7), dp(13), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)
+                    ).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    setOnClickListener {
+                        emojiCategory = category
+                        renderCategories()
+                        renderEmojiResults(results)
+                    }
+                })
+            }
+        }
+
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -285,23 +385,29 @@ class IOSifyKeyboardService : InputMethodService() {
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        container.addView(search, LinearLayout.LayoutParams(-1, dp(40)))
-        val categories = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        (listOf("Semua", "Terbaru") + emojiGroups.keys).forEach { category ->
-            categories.addView(TextView(this).apply {
-                text = category; textSize = 11f; gravity = Gravity.CENTER
-                setTextColor(textColor); setPadding(dp(8), dp(8), dp(8), dp(8))
-                setOnClickListener { emojiCategory = category; renderEmojiResults(results) }
-            })
-        }
-        container.addView(android.widget.HorizontalScrollView(this).apply { addView(categories) })
+
+        renderCategories()
+        container.addView(categoryScroll, LinearLayout.LayoutParams(-1, dp(40)))
         container.addView(results, LinearLayout.LayoutParams(-1, 0, 1f))
         renderEmojiResults(results)
+
         container.addView(TextView(this).apply {
-            text = "ABC"; gravity = Gravity.CENTER; setTextColor(Color.BLACK)
-            background = GradientDrawable().apply { setColor(accents[accent]); cornerRadius = dp(keyRadius).toFloat() }
-            layoutParams = LinearLayout.LayoutParams(-1, dp(keyHeight)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
-            setOnClickListener { mode = Mode.LETTERS; renderKeyboard() }
+            text = "ABC"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(0, 122, 255))
+                cornerRadius = dp(9).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(42)).apply {
+                setMargins(dp(4), dp(5), dp(4), dp(2))
+            }
+            setOnClickListener {
+                mode = Mode.LETTERS
+                emojiQuery = ""
+                renderKeyboard()
+            }
         })
     }
 
@@ -312,20 +418,45 @@ class IOSifyKeyboardService : InputMethodService() {
             "Semua" -> emojiGroups.values.flatten()
             else -> emojiGroups[emojiCategory].orEmpty()
         }
-        val filtered = if (emojiQuery.isBlank()) all else all.filter { emoji ->
-            emojiGroups.any { (category, values) -> values.contains(emoji) && category.contains(emojiQuery, true) }
+        val query = emojiQuery.trim().lowercase()
+        val filtered = if (query.isBlank()) all else all.filter { emoji ->
+            emojiAliases[emoji].orEmpty().contains(query) ||
+                emojiGroups.any { (category, values) ->
+                    values.contains(emoji) && category.lowercase().contains(query)
+                }
         }
+
+        if (filtered.isEmpty()) {
+            results.addView(TextView(this).apply {
+                text = "Emoji tidak ditemukan"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(if (theme == 0) Color.LTGRAY else Color.GRAY)
+                layoutParams = LinearLayout.LayoutParams(-1, dp(72))
+            })
+            return
+        }
+
         filtered.chunked(8).forEach { group ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
             group.forEach { emoji ->
                 row.addView(TextView(this).apply {
-                    text = emoji; textSize = 23f; gravity = Gravity.CENTER
+                    text = emoji
+                    textSize = 25f
+                    gravity = Gravity.CENTER
                     setTextColor(if (theme == 0) Color.WHITE else Color.BLACK)
-                    layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
                     setOnClickListener {
                         currentInputConnection?.commitText(emoji, 1)
-                        recentEmoji.remove(emoji); recentEmoji.add(0, emoji)
+                        recentEmoji.remove(emoji)
+                        recentEmoji.add(0, emoji)
                         while (recentEmoji.size > 24) recentEmoji.removeAt(recentEmoji.lastIndex)
+                        getSharedPreferences("iosify_settings", Context.MODE_PRIVATE).edit()
+                            .putString("recent_emoji", recentEmoji.joinToString("\\u001F"))
+                            .apply()
                     }
                 })
             }
@@ -363,40 +494,71 @@ class IOSifyKeyboardService : InputMethodService() {
     }
 
     private fun renderSuggestionBar(container: LinearLayout) {
+        val dark = theme == 0
         suggestionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(dp(5), 0, dp(5), 0)
         }
-        container.addView(suggestionBar)
+        container.addView(
+            suggestionBar,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(38)
+            )
+        )
         updateSuggestionBar()
     }
 
     private fun updateSuggestionBar() {
         val bar = suggestionBar ?: return
         bar.removeAllViews()
+        val dark = theme == 0
+        val textColor = if (dark) Color.WHITE else Color.rgb(35, 37, 42)
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
         val currentWord = before.takeLastWhile { it.isLetter() }
-        val suggestions = if (currentWord.isBlank()) listOf("😊", "✨", "❤️") else {
+        val suggestions = if (currentWord.isBlank()) {
+            listOf("😊", "GIF", "⚙")
+        } else {
             RustEngine.suggestWords(currentWord).ifEmpty {
-                commonWords.filter { it.startsWith(currentWord.lowercase()) && it != currentWord.lowercase() }
-                    .take(3)
+                commonWords.filter {
+                    it.startsWith(currentWord.lowercase()) && it != currentWord.lowercase()
+                }.take(3)
             }.ifEmpty { listOf(currentWord) }
         }
-        suggestions.forEach { suggestion ->
-            bar.addView(TextView(this).apply {
+
+        suggestions.take(3).forEachIndexed { index, suggestion ->
+            val item = TextView(this).apply {
                 text = suggestion
-                textSize = 14f
+                textSize = if (suggestion.length > 8) 13f else 14f
                 gravity = Gravity.CENTER
-                setTextColor(if (theme == 0) Color.WHITE else Color.DKGRAY)
+                setTextColor(textColor)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
                 setOnClickListener {
                     val word = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString()
                         ?.takeLastWhile { it.isLetter() }.orEmpty()
-                    if (word.isNotEmpty()) currentInputConnection?.deleteSurroundingText(word.length, 0)
-                    currentInputConnection?.commitText(suggestion, 1)
+                    if (word.isNotEmpty()) {
+                        currentInputConnection?.deleteSurroundingText(word.length, 0)
+                    }
+                    if (suggestion != "⚙" && suggestion != "GIF" && suggestion != "😊") {
+                        currentInputConnection?.commitText(suggestion, 1)
+                    } else if (suggestion == "😊") {
+                        mode = Mode.EMOJI
+                        renderKeyboard()
+                    }
                     updateSuggestionBar()
                 }
-            })
+            }
+            bar.addView(item)
+            if (index < suggestions.take(3).lastIndex) {
+                bar.addView(View(this).apply {
+                    setBackgroundColor(if (dark) Color.rgb(83, 86, 92) else Color.rgb(184, 187, 193))
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(22)).apply {
+                        setMargins(dp(3), 0, dp(3), 0)
+                    }
+                })
+            }
         }
     }
 
