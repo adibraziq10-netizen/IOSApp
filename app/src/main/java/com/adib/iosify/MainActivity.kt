@@ -274,17 +274,23 @@ private fun IOSKeyboardPreview(dark: Boolean, radius: Float) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("the", "you", "and").forEach {
+            listOf("the", "you", "and").forEachIndexed { index, word ->
+                if (index > 0) {
+                    Box(
+                        Modifier.width(1.dp).height(20.dp)
+                            .background(if (dark) Color(0xFF53565C) else Color(0xFFB8BBC1))
+                    )
+                }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(it, color = mainText, fontSize = 13.sp)
+                    Text(word, color = mainText, fontSize = 13.sp)
                 }
             }
         }
-        PreviewKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"), key, mainText, radius = radius)
-        PreviewKeyRow(listOf("a","s","d","f","g","h","j","k","l"), key, mainText, inset = 12.dp, radius = radius)
+        PreviewKeyRow(listOf("Q","W","E","R","T","Y","U","I","O","P"), key, mainText, radius = radius)
+        PreviewKeyRow(listOf("A","S","D","F","G","H","J","K","L"), key, mainText, inset = 12.dp, radius = radius)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             PreviewKey("⇧", 1.35f, Color.White, Color(0xFF202228), radius = radius)
-            listOf("z","x","c","v","b","n","m").forEach { PreviewKey(it, 1f, key, mainText, radius = radius) }
+            listOf("Z","X","C","V","B","N","M").forEach { PreviewKey(it, 1f, key, mainText, radius = radius) }
             PreviewKey("⌫", 1.35f, utility, mainText, radius = radius)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
