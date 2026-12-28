@@ -185,9 +185,10 @@ class IOSifyKeyboardService : InputMethodService() {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                val homeRowIndex = if (showNumberRow) 2 else 1
                 val sideInset = when {
-                    row.size == 9 -> dp(13)
-                    rowIndex == 1 && mode == Mode.LETTERS -> dp(10)
+                    mode == Mode.LETTERS && rowIndex == homeRowIndex -> dp(10)
+                    mode != Mode.LETTERS && rowIndex == 1 -> dp(10)
                     else -> 0
                 }
                 setPadding(sideInset, 0, sideInset, 0)
