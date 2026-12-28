@@ -39,7 +39,7 @@ fun IOSifyApp() {
     var tab by remember { mutableStateOf("Home") }
     var theme by remember { mutableIntStateOf(prefs.getInt("theme", 0)) }
     var color by remember { mutableIntStateOf(prefs.getInt("color", 0)) }
-    var height by remember { mutableFloatStateOf(prefs.getFloat("height", 50f)) }
+    var height by remember { mutableFloatStateOf(prefs.getFloat("height", 44f)) }
     var radius by remember { mutableFloatStateOf(prefs.getFloat("radius", 9f)) }
     var vibration by remember { mutableStateOf(prefs.getBoolean("vibration", true)) }
     var numberRow by remember { mutableStateOf(prefs.getBoolean("number_row", false)) }
@@ -145,7 +145,7 @@ fun IOSifyApp() {
                                 height = it
                                 prefs.edit().putFloat("height", it).apply()
                             },
-                            valueRange = 42f..65f
+                            valueRange = 42f..52f
                         )
 
                         Text("Corner radius: ${radius.toInt()} dp", color = muted)
