@@ -103,9 +103,9 @@ class IOSifyKeyboardService : InputMethodService() {
         theme = p.getInt("theme", 0)
         accent = p.getInt("color", 0).coerceIn(0, 4)
         keyHeight = p.getFloat("height", 44f)
-            .toInt().coerceIn(42, 65)
+            .toInt().coerceIn(42, 52)
         keyRadius = p.getFloat("radius", 9f)
-            .toInt().coerceIn(3, 20)
+            .toInt().coerceIn(3, 12)
         vibration = p.getBoolean("vibration", true)
         textReplacements = p.getString("text_replacements", "").orEmpty()
             .lineSequence()
@@ -227,7 +227,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     }
                     val shape = GradientDrawable().apply {
                         setColor(keyColor)
-                        cornerRadius = dp(keyRadius.coerceIn(4, 12)).toFloat()
+                        cornerRadius = dp(keyRadius.coerceIn(3, 12)).toFloat()
                     }
                     val rippleColor = if (theme == 0) Color.argb(55, 255, 255, 255) else Color.argb(45, 0, 0, 0)
                     background = android.graphics.drawable.RippleDrawable(
@@ -786,6 +786,8 @@ class IOSifyKeyboardService : InputMethodService() {
                 } else {
                     ic.commitText("\n", 1)
                 }
+                shifted = shouldAutoCapitalize()
+                renderKeyboard()
             }
 
             "space" -> {
