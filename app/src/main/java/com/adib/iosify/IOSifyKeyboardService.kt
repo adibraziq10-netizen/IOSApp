@@ -14,7 +14,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
-import android.widget.EditText
 import android.text.InputType
 import android.widget.TextView
 
@@ -581,7 +580,12 @@ class IOSifyKeyboardService : InputMethodService() {
         for (index in 0 until popupContent.childCount) {
             val child = popupContent.getChildAt(index) as TextView
             child.setOnClickListener {
-                currentInputConnection?.commitText(child.text, 1)
+                if (mode == Mode.EMOJI_SEARCH) {
+                    emojiQuery += child.text.toString()
+                    renderKeyboard()
+                } else {
+                    currentInputConnection?.commitText(child.text, 1)
+                }
                 popup.dismiss()
             }
         }
