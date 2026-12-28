@@ -34,6 +34,8 @@ class IOSifyKeyboardService : InputMethodService() {
     private var keyHeight = 50
     private var keyRadius = 9
     private var vibration = true
+    private var textReplacements: Map<String, String> = emptyMap()
+    private var suggestionBar: LinearLayout? = null
     private val correctionMap = mapOf(
         "teh" to "the", "adn" to "and", "taht" to "that",
         "wiht" to "with", "becuase" to "because", "dont" to "don't",
@@ -104,6 +106,18 @@ class IOSifyKeyboardService : InputMethodService() {
         keyRadius = p.getFloat("radius", 9f)
             .toInt().coerceIn(3, 20)
         vibration = p.getBoolean("vibration", true)
+        textReplacements = p.getString("text_replacements", "").orEmpty()
+            .lineSequence()
+            .mapNotNull { line ->
+                val separator = line.indexOf('=')
+                if (separator <= 0) null
+                else {
+                    val shortcut = line.substring(0, separator).trim().lowercase()
+                    val replacement = line.substring(separator + 1).trim()
+                    if (shortcut.isEmpty() || replacement.isEmpty()) null
+                    else shortcut to replacement
+                }
+            }.toMap()
     }
 
     override fun onCreateInputView(): View {
@@ -125,6 +139,7 @@ class IOSifyKeyboardService : InputMethodService() {
 
     private fun renderKeyboard() {
         val container = root ?: return
+        suggestionBar = null
         container.removeAllViews()
 
         if (mode == Mode.CLIPBOARD) {
@@ -340,6 +355,17 @@ class IOSifyKeyboardService : InputMethodService() {
     }
 
     private fun renderSuggestionBar(container: LinearLayout) {
+        suggestionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        container.addView(suggestionBar)
+        updateSuggestionBar()
+    }
+
+    private fun updateSuggestionBar() {
+        val bar = suggestionBar ?: return
+        bar.removeAllViews()
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
         val currentWord = before.takeLastWhile { it.isLetter() }
         val suggestions = if (currentWord.isBlank()) listOf("😊", "✨", "❤️") else {
@@ -348,12 +374,8 @@ class IOSifyKeyboardService : InputMethodService() {
                     .take(3)
             }.ifEmpty { listOf(currentWord) }
         }
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
         suggestions.forEach { suggestion ->
-            val item = TextView(this).apply {
+            bar.addView(TextView(this).apply {
                 text = suggestion
                 textSize = 14f
                 gravity = Gravity.CENTER
@@ -364,12 +386,10 @@ class IOSifyKeyboardService : InputMethodService() {
                         ?.takeLastWhile { it.isLetter() }.orEmpty()
                     if (word.isNotEmpty()) currentInputConnection?.deleteSurroundingText(word.length, 0)
                     currentInputConnection?.commitText(suggestion, 1)
-                    renderKeyboard()
+                    updateSuggestionBar()
                 }
-            }
-            bar.addView(item)
+            })
         }
-        container.addView(bar)
     }
 
     private fun saveClipboardEntry(value: String) {
@@ -541,29 +561,20 @@ class IOSifyKeyboardService : InputMethodService() {
             "space" -> {
                 val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
                 val word = before.takeLastWhile { it.isLetter() || it.code == 39 }
-                val customReplacement = getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
-                    .getString("text_replacements", "").orEmpty()
-                    .lineSequence()
-                    .mapNotNull { line ->
-                        val separator = line.indexOf('=')
-                        if (separator <= 0) null
-                        else {
-                            val shortcut = line.substring(0, separator).trim()
-                            val replacement = line.substring(separator + 1).trim()
-                            if (shortcut.isEmpty() || replacement.isEmpty()) null
-                            else shortcut to replacement
-                        }
-                    }
-                    .firstOrNull { it.first.equals(word, ignoreCase = true) }
-                    ?.second
+                val customReplacement = textReplacements[word.lowercase()]
                 val fallback = customReplacement ?: correctionMap[word.lowercase()] ?: word
-                val corrected = if (word.isNotEmpty()) RustEngine.correctWord(word, fallback) else word
+                val corrected = when {
+                    word.isEmpty() -> word
+                    customReplacement != null -> customReplacement
+                    else -> RustEngine.correctWord(word, fallback)
+                }
                 if (word.isNotEmpty() && corrected != word) {
                     ic.deleteSurroundingText(word.length, 0)
                     ic.commitText(corrected + " ", 1)
                 } else {
                     ic.commitText(" ", 1)
                 }
+                updateSuggestionBar()
             }
 
             "🌐" -> {
@@ -632,6 +643,7 @@ class IOSifyKeyboardService : InputMethodService() {
                 }
 
                 ic.commitText(output, 1)
+                if (mode == Mode.LETTERS) updateSuggestionBar()
 
                 if (mode == Mode.LETTERS && shifted) {
                     shifted = false
