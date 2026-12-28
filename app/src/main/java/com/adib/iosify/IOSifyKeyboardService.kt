@@ -150,6 +150,8 @@ class IOSifyKeyboardService : InputMethodService() {
         }
     }
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     private fun renderKeyboard() {
         val container = root ?: return
         suggestionBar = null
@@ -345,6 +347,8 @@ class IOSifyKeyboardService : InputMethodService() {
         val search = TextView(this).apply {
             text = if (emojiQuery.isBlank()) "⌕  Cari Emoji" else "⌕  " + emojiQuery
             textSize = 14f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(if (emojiQuery.isBlank()) mutedColor else textColor)
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
@@ -461,6 +465,8 @@ class IOSifyKeyboardService : InputMethodService() {
         header.addView(TextView(this).apply {
             text = if (emojiQuery.isBlank()) "⌕  Cari Emoji" else emojiQuery
             textSize = 15f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(if (emojiQuery.isBlank()) mutedColor else textColor)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), 0, dp(8), 0)
@@ -1024,6 +1030,8 @@ class IOSifyKeyboardService : InputMethodService() {
         shifted = shouldAutoCapitalize(attribute)
         capsLock = false
         mode = Mode.LETTERS
+        emojiSearchNumbers = false
+        emojiSearchSymbols = false
 
         renderKeyboard()
     }
