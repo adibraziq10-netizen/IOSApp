@@ -184,8 +184,8 @@ class IOSifyKeyboardService : InputMethodService() {
 
             row.forEach { label ->
                 val isLetter = mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()
-                val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵")
-                val isBottomUtility = label in listOf("🌐", "😊", "📋", ",", ".")
+                val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵", "🌐", "😊", "📋")
+                val isBottomUtility = label in listOf("🌐", "😊", "📋")
                 val isActiveShift = label == "⇧" && (shifted || capsLock)
                 val keyText = when {
                     label == "space" -> if (mode == Mode.LETTERS) "English (US)" else " "
