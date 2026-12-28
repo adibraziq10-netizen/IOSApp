@@ -15,6 +15,8 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
+import android.widget.EditText
+import android.text.InputType
 import android.widget.TextView
 
 class IOSifyKeyboardService : InputMethodService() {
@@ -47,6 +49,18 @@ class IOSifyKeyboardService : InputMethodService() {
         "what", "when", "where", "hello", "thanks", "good", "great"
     )
     private val clipboardHistory = mutableListOf<String>()
+    private val pinnedClipboard = mutableSetOf<String>()
+    private val recentEmoji = mutableListOf<String>()
+    private var emojiQuery = ""
+    private var emojiCategory = "Semua"
+    private val emojiGroups = linkedMapOf(
+        "Wajah" to listOf("😀","😁","😂","🤣","😊","😍","🥰","😘","🥹","😭","😎","🤔","🙄","😴","🤯","🥳"),
+        "Gestur" to listOf("👍","👎","👏","🙏","🤝","💪","👋","👌","✌️","🤞","🫶","🙌"),
+        "Hati" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","💕","💞"),
+        "Alam" to listOf("🔥","✨","⭐","🌙","☀️","🌈","🌸","🌻","🍀","🌊","❄️"),
+        "Makanan" to listOf("🍎","🍓","🍕","🍔","🍟","🍜","🍰","☕","🧋","🍩"),
+        "Simbol" to listOf("💀","💯","🎉","🎵","✅","❌","💡","📌","⚡","🎯")
+    )
 
     private val accents = listOf(
         Color.rgb(155, 190, 255),
@@ -133,9 +147,15 @@ class IOSifyKeyboardService : InputMethodService() {
             Mode.CLIPBOARD -> emptyList()
         }
 
+        if (mode == Mode.EMOJI) {
+            renderEmojiPicker(container)
+            return
+        }
         if (mode == Mode.LETTERS) renderSuggestionBar(container)
-
-        rows.forEach { row ->
+        val showNumberRow = mode == Mode.LETTERS &&
+            getSharedPreferences("iosify_settings", Context.MODE_PRIVATE).getBoolean("number_row", false)
+        val displayRows = if (showNumberRow) listOf(listOf("1","2","3","4","5","6","7","8","9","0")) + rows else rows
+        displayRows.forEach { row ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
@@ -205,8 +225,12 @@ class IOSifyKeyboardService : InputMethodService() {
                         setMargins(dp(2), dp(3), dp(2), dp(3))
                     }
 
-                    setOnClickListener {
-                        handleKey(label)
+                    setOnClickListener { handleKey(label) }
+                    if (mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()) {
+                        setOnLongClickListener {
+                            showAlternateCharacters(label)
+                            true
+                        }
                     }
                 }
 
@@ -220,6 +244,98 @@ class IOSifyKeyboardService : InputMethodService() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             )
+        }
+    }
+
+    private fun renderEmojiPicker(container: LinearLayout) {
+        val textColor = if (theme == 0) Color.WHITE else Color.DKGRAY
+        val search = EditText(this).apply {
+            hint = "Cari emoji"
+            setSingleLine(true)
+            textSize = 14f
+            setTextColor(textColor)
+            setHintTextColor(if (theme == 0) Color.LTGRAY else Color.GRAY)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText(emojiQuery)
+            setSelection(text.length)
+            setPadding(dp(12), 0, dp(12), 0)
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                emojiQuery = s?.toString().orEmpty()
+                renderEmojiResults(results)
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        container.addView(search, LinearLayout.LayoutParams(-1, dp(40)))
+        val categories = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        (listOf("Semua", "Terbaru") + emojiGroups.keys).forEach { category ->
+            categories.addView(TextView(this).apply {
+                text = category; textSize = 11f; gravity = Gravity.CENTER
+                setTextColor(textColor); setPadding(dp(8), dp(8), dp(8), dp(8))
+                setOnClickListener { emojiCategory = category; renderEmojiResults(results) }
+            })
+        }
+        container.addView(android.widget.HorizontalScrollView(this).apply { addView(categories) })
+        container.addView(results, LinearLayout.LayoutParams(-1, 0, 1f))
+        renderEmojiResults(results)
+        container.addView(TextView(this).apply {
+            text = "ABC"; gravity = Gravity.CENTER; setTextColor(Color.BLACK)
+            background = GradientDrawable().apply { setColor(accents[accent]); cornerRadius = dp(keyRadius).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(keyHeight)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+            setOnClickListener { mode = Mode.LETTERS; renderKeyboard() }
+        })
+    }
+
+    private fun renderEmojiResults(results: LinearLayout) {
+        results.removeAllViews()
+        val all = when (emojiCategory) {
+            "Terbaru" -> recentEmoji.toList()
+            "Semua" -> emojiGroups.values.flatten()
+            else -> emojiGroups[emojiCategory].orEmpty()
+        }
+        val filtered = if (emojiQuery.isBlank()) all else all.filter { emoji ->
+            emojiGroups.any { (category, values) -> values.contains(emoji) && category.contains(emojiQuery, true) }
+        }
+        filtered.chunked(8).forEach { group ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            group.forEach { emoji ->
+                row.addView(TextView(this).apply {
+                    text = emoji; textSize = 23f; gravity = Gravity.CENTER
+                    setTextColor(if (theme == 0) Color.WHITE else Color.BLACK)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+                    setOnClickListener {
+                        currentInputConnection?.commitText(emoji, 1)
+                        recentEmoji.remove(emoji); recentEmoji.add(0, emoji)
+                        while (recentEmoji.size > 24) recentEmoji.removeAt(recentEmoji.lastIndex)
+                    }
+                })
+            }
+            results.addView(row)
+        }
+    }
+
+    private fun showAlternateCharacters(label: String) {
+        val alternatives = mapOf(
+            "a" to "á à â ä æ ã å", "e" to "é è ê ë", "i" to "í ì î ï",
+            "o" to "ó ò ô ö õ ø", "u" to "ú ù û ü", "c" to "ç ć č",
+            "n" to "ñ ń", "s" to "ß ś š", "y" to "ý ÿ"
+        )[label.lowercase()] ?: return
+        val popupContent = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            alternatives.split(" ").forEach { character ->
+                addView(TextView(this@IOSifyKeyboardService).apply {
+                    text = character; textSize = 19f; gravity = Gravity.CENTER
+                    setTextColor(Color.BLACK); setPadding(dp(10), dp(8), dp(10), dp(8))
+                    setOnClickListener { currentInputConnection?.commitText(character, 1) }
+                })
+            }
+        }
+        android.widget.PopupWindow(popupContent, -2, -2, true).apply {
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() })
+            showAtLocation(root, Gravity.CENTER, 0, -dp(120))
         }
     }
 
@@ -271,6 +387,8 @@ class IOSifyKeyboardService : InputMethodService() {
         if (clipboardHistory.isEmpty()) {
             clipboardHistory.addAll(prefs.getString("clipboard_history", "").orEmpty()
                 .split("\u001F").filter { it.isNotBlank() }.take(20))
+            pinnedClipboard.addAll(prefs.getString("pinned_clipboard", "").orEmpty()
+                .split("\u001F").filter { it.isNotBlank() })
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val latest = try {
@@ -313,9 +431,9 @@ class IOSifyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(24), dp(12), dp(24))
             })
-        } else clipboardHistory.forEach { entry ->
+        } else (pinnedClipboard.toList() + clipboardHistory.filterNot { it in pinnedClipboard }).forEach { entry ->
             list.addView(TextView(this).apply {
-                text = entry.replace("\n", " ")
+                text = (if (entry in pinnedClipboard) "📌 " else "") + entry.replace("\n", " ")
                 textSize = 14f
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -327,6 +445,12 @@ class IOSifyKeyboardService : InputMethodService() {
                     cornerRadius = dp(keyRadius).toFloat()
                 }
                 setOnClickListener { currentInputConnection?.commitText(entry, 1) }
+                setOnLongClickListener {
+                    if (entry in pinnedClipboard) pinnedClipboard.remove(entry) else pinnedClipboard.add(entry)
+                    prefs.edit().putString("pinned_clipboard", pinnedClipboard.joinToString("\u001F")).apply()
+                    renderKeyboard()
+                    true
+                }
             }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
