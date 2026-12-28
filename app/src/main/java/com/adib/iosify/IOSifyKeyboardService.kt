@@ -33,6 +33,20 @@ class IOSifyKeyboardService : InputMethodService() {
     private var keyHeight = 50
     private var keyRadius = 9
     private var vibration = true
+    private val correctionMap = mapOf(
+        "teh" to "the", "adn" to "and", "taht" to "that",
+        "wiht" to "with", "becuase" to "because", "dont" to "don't",
+        "cant" to "can't", "wont" to "won't", "im" to "I'm",
+        "ive" to "I've", "youre" to "you're", "thier" to "their"
+    )
+    private val commonWords = listOf(
+        "aku", "kamu", "dia", "kami", "kita", "mereka", "yang", "dan",
+        "untuk", "dengan", "tidak", "bisa", "sudah", "belum", "akan",
+        "ini", "itu", "apa", "ada", "jadi", "juga", "lebih", "baik",
+        "the", "and", "you", "your", "this", "that", "with", "have",
+        "what", "when", "where", "hello", "thanks", "good", "great"
+    )
+    private val clipboardHistory = mutableListOf<String>()
 
     private val accents = listOf(
         Color.rgb(155, 190, 255),
@@ -118,6 +132,8 @@ class IOSifyKeyboardService : InputMethodService() {
             Mode.EMOJI -> emojiRows
             Mode.CLIPBOARD -> emptyList()
         }
+
+        if (mode == Mode.LETTERS) renderSuggestionBar(container)
 
         rows.forEach { row ->
             val line = LinearLayout(this).apply {
@@ -207,170 +223,133 @@ class IOSifyKeyboardService : InputMethodService() {
         }
     }
 
-    private fun renderClipboard(container: LinearLayout) {
-        val textColor = if (theme == 0) Color.WHITE else Color.BLACK
-        val muted = if (theme == 0) Color.LTGRAY else Color.DKGRAY
-
-        val title = TextView(this).apply {
-            text = "Clipboard"
-            textSize = 20f
-            setTextColor(textColor)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+    private fun renderSuggestionBar(container: LinearLayout) {
+        val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        val currentWord = before.takeLastWhile { it.isLetter() }
+        val suggestions = if (currentWord.isBlank()) listOf("😊", "✨", "❤️") else {
+            commonWords.filter { it.startsWith(currentWord.lowercase()) && it != currentWord.lowercase() }
+                .take(3).ifEmpty { listOf(currentWord) }
         }
-
-        container.addView(title)
-
-        val clipboard = getSystemService(
-            Context.CLIPBOARD_SERVICE
-        ) as ClipboardManager
-
-        val clipText = try {
-            if (clipboard.hasPrimaryClip()) {
-                clipboard.primaryClip
-                    ?.getItemAt(0)
-                    ?.coerceToText(this)
-                    ?.toString()
-            } else null
-        } catch (_: Exception) {
-            null
-        }
-
-        val preview = TextView(this).apply {
-            text = clipText ?: "Belum ada teks yang disalin."
-            textSize = 15f
-            setTextColor(
-                if (clipText == null) muted else textColor
-            )
-            gravity = Gravity.CENTER_VERTICAL
-            maxLines = 4
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-
-            background = GradientDrawable().apply {
-                setColor(
-                    if (theme == 0) Color.rgb(48, 54, 66)
-                    else Color.WHITE
-                )
-                cornerRadius = dp(keyRadius).toFloat()
-            }
-        }
-
-        container.addView(
-            preview,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            ).apply {
-                setMargins(dp(5), dp(5), dp(5), dp(5))
-            }
-        )
-
-        val actions = LinearLayout(this).apply {
+        val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
+        suggestions.forEach { suggestion ->
+            val item = TextView(this).apply {
+                text = suggestion
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(if (theme == 0) Color.WHITE else Color.DKGRAY)
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+                setOnClickListener {
+                    val word = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString()
+                        ?.takeLastWhile { it.isLetter() }.orEmpty()
+                    if (word.isNotEmpty()) currentInputConnection?.deleteSurroundingText(word.length, 0)
+                    currentInputConnection?.commitText(suggestion, 1)
+                    renderKeyboard()
+                }
+            }
+            bar.addView(item)
+        }
+        container.addView(bar)
+    }
 
-        val paste = TextView(this).apply {
-            text = "Tempel"
+    private fun saveClipboardEntry(value: String) {
+        val clean = value.trim()
+        if (clean.isEmpty()) return
+        clipboardHistory.remove(clean)
+        clipboardHistory.add(0, clean.take(2000))
+        while (clipboardHistory.size > 20) clipboardHistory.removeAt(20)
+        getSharedPreferences("iosify_settings", Context.MODE_PRIVATE).edit()
+            .putString("clipboard_history", clipboardHistory.joinToString("\u001F")).apply()
+    }
+
+    private fun renderClipboard(container: LinearLayout) {
+        val textColor = if (theme == 0) Color.WHITE else Color.BLACK
+        val muted = if (theme == 0) Color.LTGRAY else Color.DKGRAY
+        val prefs = getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
+        if (clipboardHistory.isEmpty()) {
+            clipboardHistory.addAll(prefs.getString("clipboard_history", "").orEmpty()
+                .split("\u001F").filter { it.isNotBlank() }.take(20))
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val latest = try {
+            if (clipboard.hasPrimaryClip()) clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+            else null
+        } catch (_: Exception) { null }
+        if (!latest.isNullOrBlank()) saveClipboardEntry(latest)
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "Clipboard history"
+            textSize = 19f
+            setTextColor(textColor)
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+        })
+        header.addView(TextView(this).apply {
+            text = "Hapus"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(accents[accent])
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener {
+                clipboardHistory.clear()
+                prefs.edit().remove("clipboard_history").apply()
+                renderKeyboard()
+            }
+        })
+        container.addView(header)
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (clipboardHistory.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "Belum ada teks tersimpan. Salin teks saat keyboard aktif."
+                setTextColor(muted)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(24), dp(12), dp(24))
+            })
+        } else clipboardHistory.forEach { entry ->
+            list.addView(TextView(this).apply {
+                text = entry.replace("\n", " ")
+                textSize = 14f
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(textColor)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                background = GradientDrawable().apply {
+                    setColor(if (theme == 0) Color.rgb(48, 54, 66) else Color.WHITE)
+                    cornerRadius = dp(keyRadius).toFloat()
+                }
+                setOnClickListener { currentInputConnection?.commitText(entry, 1) }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        }
+        container.addView(android.widget.ScrollView(this).apply { addView(list) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        container.addView(TextView(this).apply {
+            text = "ABC"
             gravity = Gravity.CENTER
             setTextColor(Color.BLACK)
-
             background = GradientDrawable().apply {
                 setColor(accents[accent])
                 cornerRadius = dp(keyRadius).toFloat()
             }
-
             layoutParams = LinearLayout.LayoutParams(
-                0, dp(keyHeight), 2f
-            ).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-
-            setOnClickListener {
-                if (!clipText.isNullOrEmpty()) {
-                    currentInputConnection?.commitText(clipText, 1)
-                }
-            }
-        }
-
-        val back = TextView(this).apply {
-            text = "ABC"
-            gravity = Gravity.CENTER
-            setTextColor(textColor)
-
-            background = GradientDrawable().apply {
-                setColor(
-                    if (theme == 0) Color.rgb(65, 72, 87)
-                    else Color.WHITE
-                )
-                cornerRadius = dp(keyRadius).toFloat()
-            }
-
-            layoutParams = LinearLayout.LayoutParams(
-                0, dp(keyHeight), 1f
-            ).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(keyHeight)
+            ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
             setOnClickListener {
                 mode = Mode.LETTERS
                 renderKeyboard()
             }
-        }
-
-        actions.addView(paste)
-        actions.addView(back)
-        container.addView(actions)
-
-        val cursorRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-
-        listOf("←", "→").forEach { direction ->
-            val cursor = TextView(this).apply {
-                text = direction
-                textSize = 22f
-                gravity = Gravity.CENTER
-                setTextColor(textColor)
-
-                background = GradientDrawable().apply {
-                    setColor(
-                        if (theme == 0) Color.rgb(48, 54, 66)
-                        else Color.WHITE
-                    )
-                    cornerRadius = dp(keyRadius).toFloat()
-                }
-
-                layoutParams = LinearLayout.LayoutParams(
-                    0, dp(40), 1f
-                ).apply {
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
-                }
-
-                setOnClickListener {
-                    val code = if (direction == "←") {
-                        KeyEvent.KEYCODE_DPAD_LEFT
-                    } else {
-                        KeyEvent.KEYCODE_DPAD_RIGHT
-                    }
-
-                    currentInputConnection?.sendKeyEvent(
-                        KeyEvent(KeyEvent.ACTION_DOWN, code)
-                    )
-
-                    currentInputConnection?.sendKeyEvent(
-                        KeyEvent(KeyEvent.ACTION_UP, code)
-                    )
-                }
-            }
-
-            cursorRow.addView(cursor)
-        }
-
-        container.addView(cursorRow)
+        })
     }
 
     private fun tapFeedback() {
@@ -433,7 +412,15 @@ class IOSifyKeyboardService : InputMethodService() {
             }
 
             "space" -> {
-                ic.commitText(" ", 1)
+                val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+                val word = before.takeLastWhile { it.isLetter() || it.code == 39 }
+                val corrected = correctionMap[word.lowercase()]
+                if (corrected != null && word.isNotEmpty()) {
+                    ic.deleteSurroundingText(word.length, 0)
+                    ic.commitText(corrected + " ", 1)
+                } else {
+                    ic.commitText(" ", 1)
+                }
             }
 
             "🌐" -> {
