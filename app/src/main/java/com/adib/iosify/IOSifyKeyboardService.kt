@@ -77,21 +77,21 @@ class IOSifyKeyboardService : InputMethodService() {
         listOf("Q","W","E","R","T","Y","U","I","O","P"),
         listOf("A","S","D","F","G","H","J","K","L"),
         listOf("⇧","Z","X","C","V","B","N","M","⌫"),
-        listOf("🌐","😊","📋","123",",","space",".","↵")
+        listOf("🌐","😊","123",",","space",".","↵")
     )
 
     private val numberRows = listOf(
         listOf("1","2","3","4","5","6","7","8","9","0"),
         listOf("@","#","$","%","&","-","+","(",")"),
         listOf("#+=","*","\"","'",":",";","!","?","⌫"),
-        listOf("ABC","🌐","😊","📋",",","space",".","↵")
+        listOf("ABC","🌐","😊",",","space",".","↵")
     )
 
     private val symbolRows = listOf(
         listOf("~","`","|","•","√","π","÷","×","¶","∆"),
         listOf("£","¢","€","¥","^","°","=","{","}"),
         listOf("123","\\","©","®","™","✓","[","]","⌫"),
-        listOf("ABC","🌐","😊","📋",",","space",".","↵")
+        listOf("ABC","🌐","😊",",","space",".","↵")
     )
 
     private fun loadSettings() {
@@ -184,8 +184,8 @@ class IOSifyKeyboardService : InputMethodService() {
 
             row.forEach { label ->
                 val isLetter = mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()
-                val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵", "🌐", "😊", "📋")
-                val isBottomUtility = label in listOf("🌐", "😊", "📋")
+                val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵", "🌐", "😊")
+                val isBottomUtility = label in listOf("🌐", "😊")
                 val isActiveShift = label == "⇧" && (shifted || capsLock)
                 val keyText = when {
                     label == "space" -> if (mode == Mode.LETTERS) "English (US)" else " "
@@ -239,7 +239,7 @@ class IOSifyKeyboardService : InputMethodService() {
 
                     val weight = when (label) {
                         "space" -> 4.4f
-                        "🌐", "😊", "📋", "123", "ABC", "⇧", "⌫", "#+=" -> 1.35f
+                        "🌐", "😊", "123", "ABC", "⇧", "⌫", "#+=" -> 1.35f
                         "," , "." -> 0.65f
                         else -> 1f
                     }
@@ -337,10 +337,31 @@ class IOSifyKeyboardService : InputMethodService() {
             setText(emojiQuery)
             setSelection(text.length)
         }
-        val searchParams = LinearLayout.LayoutParams(-1, dp(42)).apply {
-            setMargins(dp(5), dp(2), dp(5), dp(8))
+        val searchHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        container.addView(search, searchParams)
+        searchHeader.addView(search, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            setMargins(dp(5), dp(2), dp(5), dp(8))
+        })
+        searchHeader.addView(TextView(this).apply {
+            text = "📋"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = GradientDrawable().apply {
+                setColor(if (dark) Color.rgb(72, 72, 74) else Color.WHITE)
+                cornerRadius = dp(11).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                setMargins(0, dp(2), dp(5), dp(8))
+            }
+            setOnClickListener {
+                mode = Mode.CLIPBOARD
+                renderKeyboard()
+            }
+        })
+        container.addView(searchHeader)
 
         val categories = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -712,6 +733,7 @@ class IOSifyKeyboardService : InputMethodService() {
         when (key) {
             "⌫" -> {
                 ic.deleteSurroundingTextInCodePoints(1, 0)
+                if (mode == Mode.LETTERS) updateSuggestionBar()
             }
 
             "↵" -> {
