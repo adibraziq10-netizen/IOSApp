@@ -143,7 +143,7 @@ class IOSifyKeyboardService : InputMethodService() {
         suggestionBar = null
         container.removeAllViews()
 
-        val keyboardBackground = if (theme == 0) Color.rgb(30, 32, 37) else Color.rgb(209, 213, 219)
+        val keyboardBackground = if (theme == 0) Color.rgb(44, 44, 46) else Color.rgb(209, 211, 217)
         container.setBackgroundColor(keyboardBackground)
 
         if (mode == Mode.CLIPBOARD) {
@@ -186,6 +186,7 @@ class IOSifyKeyboardService : InputMethodService() {
                 val isLetter = mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()
                 val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵")
                 val isBottomUtility = label in listOf("🌐", "😊", "📋", ",", ".")
+                val isActiveShift = label == "⇧" && (shifted || capsLock)
                 val keyText = when {
                     label == "space" -> if (mode == Mode.LETTERS) "English (US)" else " "
                     isLetter -> if (shifted || capsLock) label.uppercase() else label.lowercase()
@@ -203,7 +204,8 @@ class IOSifyKeyboardService : InputMethodService() {
                     }
                     setTextColor(
                         when {
-                            label == "space" -> if (theme == 0) Color.rgb(205, 208, 214) else Color.rgb(75, 79, 86)
+                            isActiveShift -> Color.rgb(25, 28, 34)
+                            label == "space" -> if (theme == 0) Color.WHITE else Color.rgb(65, 68, 75)
                             isUtility -> if (theme == 0) Color.WHITE else Color.rgb(30, 34, 40)
                             else -> if (theme == 0) Color.WHITE else Color.rgb(27, 29, 33)
                         }
@@ -217,14 +219,15 @@ class IOSifyKeyboardService : InputMethodService() {
                     )
 
                     val keyColor = when {
-                        label == "space" -> if (theme == 0) Color.rgb(48, 51, 57) else Color.rgb(190, 195, 203)
-                        isUtility -> if (theme == 0) Color.rgb(76, 80, 88) else Color.rgb(174, 180, 190)
-                        theme == 0 -> Color.rgb(67, 70, 77)
+                        isActiveShift -> accents[accent]
+                        label == "space" -> if (theme == 0) Color.rgb(99, 99, 102) else Color.rgb(250, 250, 252)
+                        isUtility -> if (theme == 0) Color.rgb(72, 72, 74) else Color.rgb(174, 178, 187)
+                        theme == 0 -> Color.rgb(99, 99, 102)
                         else -> Color.WHITE
                     }
                     val shape = GradientDrawable().apply {
                         setColor(keyColor)
-                        cornerRadius = dp(if (isLetter) 5 else 6).toFloat()
+                        cornerRadius = dp(keyRadius.coerceIn(4, 12)).toFloat()
                     }
                     val rippleColor = if (theme == 0) Color.argb(55, 255, 255, 255) else Color.argb(45, 0, 0, 0)
                     background = android.graphics.drawable.RippleDrawable(
