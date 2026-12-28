@@ -308,7 +308,7 @@ class IOSifyKeyboardService : InputMethodService() {
             recentEmoji.addAll(
                 getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
                     .getString("recent_emoji", "").orEmpty()
-                    .split("\\u001F").filter { it.isNotBlank() }.take(24)
+                    .split("\u001F").filter { it.isNotBlank() }.take(24)
             )
             recentEmojiLoaded = true
         }
@@ -455,7 +455,7 @@ class IOSifyKeyboardService : InputMethodService() {
                         recentEmoji.add(0, emoji)
                         while (recentEmoji.size > 24) recentEmoji.removeAt(recentEmoji.lastIndex)
                         getSharedPreferences("iosify_settings", Context.MODE_PRIVATE).edit()
-                            .putString("recent_emoji", recentEmoji.joinToString("\\u001F"))
+                            .putString("recent_emoji", recentEmoji.joinToString("\u001F"))
                             .apply()
                     }
                 })
