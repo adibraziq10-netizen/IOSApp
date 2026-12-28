@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -50,6 +49,7 @@ class IOSifyKeyboardService : InputMethodService() {
     )
     private val clipboardHistory = mutableListOf<String>()
     private val pinnedClipboard = mutableSetOf<String>()
+    private var clipboardLoaded = false
     private val recentEmoji = mutableListOf<String>()
     private var emojiQuery = ""
     private var emojiCategory = "Semua"
@@ -89,13 +89,6 @@ class IOSifyKeyboardService : InputMethodService() {
         listOf("£","¢","€","¥","^","°","=","{","}"),
         listOf("123","\\","©","®","™","✓","[","]","⌫"),
         listOf("ABC","🌐","😊","📋",",","space",".","↵")
-    )
-
-    private val emojiRows = listOf(
-        listOf("😀","😁","😂","🤣","😊","😍","🥰","😘"),
-        listOf("🥹","😭","😎","🤔","🙄","😴","🤯","🥳"),
-        listOf("👍","👎","👏","🙏","❤️","🔥","✨","💀"),
-        listOf("ABC","🌐","📋","⌫","space","↵")
     )
 
     private fun loadSettings() {
@@ -143,7 +136,7 @@ class IOSifyKeyboardService : InputMethodService() {
             Mode.LETTERS -> letterRows
             Mode.NUMBERS -> numberRows
             Mode.SYMBOLS -> symbolRows
-            Mode.EMOJI -> emojiRows
+            Mode.EMOJI -> emptyList()
             Mode.CLIPBOARD -> emptyList()
         }
 
@@ -329,7 +322,6 @@ class IOSifyKeyboardService : InputMethodService() {
                 addView(TextView(this@IOSifyKeyboardService).apply {
                     text = character; textSize = 19f; gravity = Gravity.CENTER
                     setTextColor(Color.BLACK); setPadding(dp(10), dp(8), dp(10), dp(8))
-                    setOnClickListener { currentInputConnection?.commitText(character, 1) }
                 })
             }
         }
@@ -394,11 +386,12 @@ class IOSifyKeyboardService : InputMethodService() {
         val textColor = if (theme == 0) Color.WHITE else Color.BLACK
         val muted = if (theme == 0) Color.LTGRAY else Color.DKGRAY
         val prefs = getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
-        if (clipboardHistory.isEmpty()) {
+        if (!clipboardLoaded) {
             clipboardHistory.addAll(prefs.getString("clipboard_history", "").orEmpty()
                 .split("\u001F").filter { it.isNotBlank() }.take(20))
             pinnedClipboard.addAll(prefs.getString("pinned_clipboard", "").orEmpty()
                 .split("\u001F").filter { it.isNotBlank() })
+            clipboardLoaded = true
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val latest = try {
