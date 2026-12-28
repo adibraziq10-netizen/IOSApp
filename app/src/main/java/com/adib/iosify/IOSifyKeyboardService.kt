@@ -138,6 +138,17 @@ class IOSifyKeyboardService : InputMethodService() {
         return root!!
     }
 
+    private fun editorActionLabel(): String {
+        return when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
+            EditorInfo.IME_ACTION_GO -> "go"
+            EditorInfo.IME_ACTION_SEARCH -> "search"
+            EditorInfo.IME_ACTION_SEND -> "send"
+            EditorInfo.IME_ACTION_NEXT -> "next"
+            EditorInfo.IME_ACTION_DONE -> "done"
+            else -> "return"
+        }
+    }
+
     private fun renderKeyboard() {
         val container = root ?: return
         suggestionBar = null
@@ -189,6 +200,7 @@ class IOSifyKeyboardService : InputMethodService() {
                 val isActiveShift = label == "⇧" && (shifted || capsLock)
                 val keyText = when {
                     label == "space" -> if (mode == Mode.LETTERS) "English (US)" else " "
+                    label == "↵" -> editorActionLabel()
                     isLetter -> if (shifted || capsLock) label.uppercase() else label.lowercase()
                     label == "⇧" && capsLock -> "⬆"
                     else -> label
@@ -198,6 +210,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     text = keyText
                     textSize = when {
                         label == "space" -> 11f
+                        label == "↵" -> 13f
                         label in listOf("123", "ABC", "#+=") -> 14f
                         isBottomUtility -> 17f
                         else -> 18f
@@ -322,7 +335,7 @@ class IOSifyKeyboardService : InputMethodService() {
         val textColor = if (dark) Color.WHITE else Color.rgb(28, 30, 35)
 
         val search = EditText(this).apply {
-            hint = "Cari emoji"
+            hint = "⌕  Cari Emoji"
             setSingleLine(true)
             textSize = 14f
             setTextColor(textColor)
