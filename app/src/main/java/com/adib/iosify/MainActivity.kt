@@ -294,7 +294,7 @@ private fun IOSKeyboardPreview(dark: Boolean, radius: Float) {
             PreviewKey(",", 0.65f, key, mainText, radius = radius)
             PreviewKey("English (US)", 4.2f, key, mainText, 10, radius)
             PreviewKey(".", 0.65f, key, mainText, radius = radius)
-            PreviewKey("↵", 1.2f, utility, mainText, 13, radius)
+            PreviewKey("return", 1.2f, utility, mainText, 11, radius)
         }
     }
 }
