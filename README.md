@@ -35,7 +35,9 @@ packages them into the debug APK.
 Build the native library from the repository root:
 
 ```bash
-cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --release
+cd rust
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+cd ..
 gradle --no-daemon :app:assembleDebug
 ```
 
