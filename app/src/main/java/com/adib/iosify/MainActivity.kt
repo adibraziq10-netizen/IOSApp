@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -89,7 +91,7 @@ fun IOSifyApp() {
             }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).padding(20.dp)
+                Modifier.fillMaxSize().padding(padding).padding(20.dp).verticalScroll(rememberScrollState())
             ) {
                 when (tab) {
                     "Settings" -> {
@@ -156,7 +158,7 @@ fun IOSifyApp() {
                                 radius = it
                                 prefs.edit().putFloat("radius", it).apply()
                             },
-                            valueRange = 3f..20f
+                            valueRange = 3f..12f
                         )
 
                         Row(
