@@ -34,7 +34,7 @@ fn correct_word(input: &str) -> String {
         "gk" | "ga" => "tidak",
         "ngga" | "engga" => "enggak",
         "ak" => "aku",
-        _ => return input.to_string(),
+        _ => return String::new(),
     };
 
     if input.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
@@ -100,7 +100,7 @@ mod tests {
     fn autocorrect_handles_common_typos() {
         assert_eq!(correct_word("teh"), "the");
         assert_eq!(correct_word("Adn"), "And");
-        assert_eq!(correct_word("aku"), "aku");
+        assert_eq!(correct_word("aku"), "");
     }
 
     #[test]
