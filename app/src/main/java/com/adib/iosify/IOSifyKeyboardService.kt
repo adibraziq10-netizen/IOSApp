@@ -21,7 +21,7 @@ import android.widget.TextView
 class IOSifyKeyboardService : InputMethodService() {
 
     private enum class Mode {
-        LETTERS, NUMBERS, SYMBOLS, EMOJI, CLIPBOARD
+        LETTERS, NUMBERS, SYMBOLS, EMOJI, EMOJI_SEARCH, CLIPBOARD
     }
 
     private var mode = Mode.LETTERS
@@ -55,6 +55,8 @@ class IOSifyKeyboardService : InputMethodService() {
     private val recentEmoji = mutableListOf<String>()
     private var recentEmojiLoaded = false
     private var emojiQuery = ""
+    private var emojiSearchNumbers = false
+    private var emojiSearchSymbols = false
     private var emojiCategory = "Semua"
     private val emojiGroups = linkedMapOf(
         "Wajah" to listOf("😀","😁","😂","🤣","😊","😍","🥰","😘","🥹","😭","😎","🤔","🙄","😴","🤯","🥳"),
@@ -165,6 +167,7 @@ class IOSifyKeyboardService : InputMethodService() {
             renderEmojiPicker(container)
             return
         }
+        if (mode == Mode.EMOJI_SEARCH) renderEmojiSearchHeader(container)
 
         if (mode == Mode.LETTERS) renderSuggestionBar(container)
 
@@ -172,6 +175,11 @@ class IOSifyKeyboardService : InputMethodService() {
             Mode.LETTERS -> letterRows
             Mode.NUMBERS -> numberRows
             Mode.SYMBOLS -> symbolRows
+            Mode.EMOJI_SEARCH -> when {
+                emojiSearchSymbols -> symbolRows
+                emojiSearchNumbers -> numberRows
+                else -> letterRows
+            }
             else -> emptyList()
         }
         val showNumberRow = mode == Mode.LETTERS &&
@@ -195,13 +203,13 @@ class IOSifyKeyboardService : InputMethodService() {
             }
 
             row.forEach { label ->
-                val isLetter = mode == Mode.LETTERS && label.length == 1 && label[0].isLetter()
+                val isLetter = mode in listOf(Mode.LETTERS, Mode.EMOJI_SEARCH) && label.length == 1 && label[0].isLetter()
                 val isUtility = label in listOf("⇧", "⌫", "123", "#+=", "ABC", "↵", "🌐", "😊")
                 val isBottomUtility = label in listOf("🌐", "😊")
                 val isActiveShift = label == "⇧" && (shifted || capsLock)
                 val keyText = when {
                     label == "space" -> if (mode == Mode.LETTERS) "English (US)" else " "
-                    label == "↵" -> editorActionLabel()
+                    label == "↵" -> if (mode == Mode.EMOJI_SEARCH) "search" else editorActionLabel()
                     isLetter -> if (shifted || capsLock) label.uppercase() else label.lowercase()
                     label == "⇧" && capsLock -> "⬆"
                     else -> label
