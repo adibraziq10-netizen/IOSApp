@@ -338,9 +338,10 @@ class IOSifyKeyboardService : InputMethodService() {
             setBackgroundDrawable(GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() })
             showAtLocation(anchor, Gravity.CENTER, 0, -dp(120))
         }
-        popupContent.children.forEach { child ->
+        for (index in 0 until popupContent.childCount) {
+            val child = popupContent.getChildAt(index) as TextView
             child.setOnClickListener {
-                currentInputConnection?.commitText((child as TextView).text, 1)
+                currentInputConnection?.commitText(child.text, 1)
                 popup.dismiss()
             }
         }
