@@ -10,23 +10,15 @@ internal class RustCoreBridge {
 }
 
 internal object RustEngine {
-    private val bridge: RustCoreBridge?
-    val isNativeAvailable: Boolean
-
-    init {
-        var loaded: RustCoreBridge? = null
-        var available = false
-        try {
-            System.loadLibrary("iosify_rust")
-            loaded = RustCoreBridge()
-            available = true
-        } catch (_: UnsatisfiedLinkError) {
-            // Keep the keyboard operational with its Kotlin fallback.
-        } catch (_: SecurityException) {
-            // Native loading can be unavailable on restricted devices.
-        }
-        bridge = loaded
-        isNativeAvailable = available
+    private val bridge: RustCoreBridge? = try {
+        System.loadLibrary("iosify_rust")
+        RustCoreBridge()
+    } catch (_: UnsatisfiedLinkError) {
+        // Keep the keyboard operational with its Kotlin fallback.
+        null
+    } catch (_: SecurityException) {
+        // Native loading can be unavailable on restricted devices.
+        null
     }
 
     fun correctWord(input: String, fallback: String): String {
