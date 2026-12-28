@@ -209,7 +209,7 @@ fun IOSifyApp() {
                     "Keyboard" -> {
                         Text("iOSify Keyboard", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(20.dp))
-                        IOSKeyboardPreview(dark = theme == 0)
+                        IOSKeyboardPreview(dark = theme == 0, radius = radius)
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = {
@@ -256,7 +256,7 @@ fun IOSifyApp() {
 
 
 @Composable
-private fun IOSKeyboardPreview(dark: Boolean) {
+private fun IOSKeyboardPreview(dark: Boolean, radius: Float) {
     val board = if (dark) Color(0xFF303238) else Color(0xFFD1D5DB)
     val key = if (dark) Color(0xFF45484F) else Color.White
     val utility = if (dark) Color(0xFF555961) else Color(0xFFB8BEC7)
@@ -272,27 +272,27 @@ private fun IOSKeyboardPreview(dark: Boolean) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("", "", "").forEach {
+            listOf("the", "you", "and").forEach {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(it, color = mainText)
+                    Text(it, color = mainText, fontSize = 13.sp)
                 }
             }
         }
-        PreviewKeyRow(listOf("Q","W","E","R","T","Y","U","I","O","P"), key, mainText)
-        PreviewKeyRow(listOf("A","S","D","F","G","H","J","K","L"), key, mainText, inset = 12.dp)
+        PreviewKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"), key, mainText, radius = radius)
+        PreviewKeyRow(listOf("a","s","d","f","g","h","j","k","l"), key, mainText, inset = 12.dp, radius = radius)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            PreviewKey("⇧", 1.35f, utility, mainText)
-            listOf("Z","X","C","V","B","N","M").forEach { PreviewKey(it, 1f, key, mainText) }
-            PreviewKey("⌫", 1.35f, utility, mainText)
+            PreviewKey("⇧", 1.35f, utility, mainText, radius = radius)
+            listOf("z","x","c","v","b","n","m").forEach { PreviewKey(it, 1f, key, mainText, radius = radius) }
+            PreviewKey("⌫", 1.35f, utility, mainText, radius = radius)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            PreviewKey("🌐", 1.15f, utility, mainText, 13)
-            PreviewKey("😊", 1.15f, utility, mainText, 13)
-            PreviewKey("123", 1.2f, utility, mainText, 12)
-            PreviewKey(",", 0.65f, key, mainText)
-            PreviewKey("English (US)", 4.2f, key, mainText, 10)
-            PreviewKey(".", 0.65f, key, mainText)
-            PreviewKey("↵", 1.2f, utility, mainText, 13)
+            PreviewKey("🌐", 1.15f, utility, mainText, 13, radius)
+            PreviewKey("😊", 1.15f, utility, mainText, 13, radius)
+            PreviewKey("123", 1.2f, utility, mainText, 12, radius)
+            PreviewKey(",", 0.65f, key, mainText, radius = radius)
+            PreviewKey("English (US)", 4.2f, key, mainText, 10, radius)
+            PreviewKey(".", 0.65f, key, mainText, radius = radius)
+            PreviewKey("↵", 1.2f, utility, mainText, 13, radius)
         }
     }
 }
@@ -302,13 +302,14 @@ private fun PreviewKeyRow(
     labels: List<String>,
     color: Color,
     textColor: Color,
-    inset: androidx.compose.ui.unit.Dp = 0.dp
+    inset: androidx.compose.ui.unit.Dp = 0.dp,
+    radius: Float = 5f
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = inset),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        labels.forEach { PreviewKey(it, 1f, color, textColor) }
+        labels.forEach { PreviewKey(it, 1f, color, textColor, radius = radius) }
     }
 }
 
@@ -318,12 +319,13 @@ private fun RowScope.PreviewKey(
     weight: Float,
     color: Color,
     textColor: Color,
-    size: Int = 16
+    size: Int = 16,
+    radius: Float = 5f
 ) {
     Surface(
         modifier = Modifier.weight(weight).height(38.dp),
         color = color,
-        shape = RoundedCornerShape(5.dp),
+        shape = RoundedCornerShape(radius.dp),
         shadowElevation = 1.dp
     ) {
         Box(contentAlignment = Alignment.Center) {
