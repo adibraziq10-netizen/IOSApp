@@ -541,7 +541,22 @@ class IOSifyKeyboardService : InputMethodService() {
             "space" -> {
                 val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
                 val word = before.takeLastWhile { it.isLetter() || it.code == 39 }
-                val fallback = correctionMap[word.lowercase()] ?: word
+                val customReplacement = getSharedPreferences("iosify_settings", Context.MODE_PRIVATE)
+                    .getString("text_replacements", "").orEmpty()
+                    .lineSequence()
+                    .mapNotNull { line ->
+                        val separator = line.indexOf('=')
+                        if (separator <= 0) null
+                        else {
+                            val shortcut = line.substring(0, separator).trim()
+                            val replacement = line.substring(separator + 1).trim()
+                            if (shortcut.isEmpty() || replacement.isEmpty()) null
+                            else shortcut to replacement
+                        }
+                    }
+                    .firstOrNull { it.first.equals(word, ignoreCase = true) }
+                    ?.second
+                val fallback = customReplacement ?: correctionMap[word.lowercase()] ?: word
                 val corrected = if (word.isNotEmpty()) RustEngine.correctWord(word, fallback) else word
                 if (word.isNotEmpty() && corrected != word) {
                     ic.deleteSurroundingText(word.length, 0)
