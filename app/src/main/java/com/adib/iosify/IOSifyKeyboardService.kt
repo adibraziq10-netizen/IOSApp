@@ -32,7 +32,7 @@ class IOSifyKeyboardService : InputMethodService() {
     private var theme = 0
     private var accent = 0
     private var keyHeight = 50
-    private var keyRadius = 9
+    private var keyRadius = 5
     private var vibration = true
     private var textReplacements: Map<String, String> = emptyMap()
     private var suggestionBar: LinearLayout? = null
@@ -104,7 +104,7 @@ class IOSifyKeyboardService : InputMethodService() {
         accent = p.getInt("color", 0).coerceIn(0, 4)
         keyHeight = p.getFloat("height", 44f)
             .toInt().coerceIn(42, 52)
-        keyRadius = p.getFloat("radius", 9f)
+        keyRadius = p.getFloat("radius", 5f)
             .toInt().coerceIn(3, 12)
         vibration = p.getBoolean("vibration", true)
         textReplacements = p.getString("text_replacements", "").orEmpty()
@@ -204,7 +204,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     }
                     setTextColor(
                         when {
-                            isActiveShift -> Color.rgb(25, 28, 34)
+                            isActiveShift -> Color.BLACK
                             label == "space" -> if (theme == 0) Color.WHITE else Color.rgb(65, 68, 75)
                             isUtility -> if (theme == 0) Color.WHITE else Color.rgb(30, 34, 40)
                             else -> if (theme == 0) Color.WHITE else Color.rgb(27, 29, 33)
@@ -219,7 +219,7 @@ class IOSifyKeyboardService : InputMethodService() {
                     )
 
                     val keyColor = when {
-                        isActiveShift -> accents[accent]
+                        isActiveShift -> Color.WHITE
                         label == "space" -> if (theme == 0) Color.rgb(99, 99, 102) else Color.rgb(250, 250, 252)
                         isUtility -> if (theme == 0) Color.rgb(72, 72, 74) else Color.rgb(174, 178, 187)
                         theme == 0 -> Color.rgb(99, 99, 102)
